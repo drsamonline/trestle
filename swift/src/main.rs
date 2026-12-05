@@ -37,7 +37,7 @@ enum Commands {
         #[arg(short, long, default_value = "diff")]
         mode: String,
     },
-    #[command(about = "Compute an FNV-1a (64-bit) checksum — a corruption check, not a cryptographic one")]
+    #[command(about = "Compute a SHA-256 or FNV-1a checksum of a file")]
     Hash {
         #[arg(short, long)]
         path: String,

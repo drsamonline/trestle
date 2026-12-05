@@ -63,9 +63,9 @@ is the current state, and `docs/AUDIT.md` has the evidence for every row.
 
 | | Count | Meaning |
 |---|---|---|
-| Works | 26 | Real implementation, no admin rights, no external tool |
+| Works | 27 | Real implementation, no admin rights, no external tool |
 | Needs admin | 16 | Runs `dism`, `sfc`, `bcdedit`, `powercfg`, `sc` or `pnputil`, or a privileged kernel call. Checks for the rights first |
-| Partial | 1 | Does real work, but part of what its help text promises is missing |
+| Partial | 0 | Does real work, but part of what its help text promises is missing |
 | Reference data | 5 | Returns fixed tables and computes nothing |
 | Not implemented | 2 | Returns an error. Both used to claim success |
 

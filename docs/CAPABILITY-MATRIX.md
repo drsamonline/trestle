@@ -111,7 +111,7 @@ the first manual run on Windows are what turn that into a fact.
 |---|---|---|---|---|
 | `swift.copy` | Copy a file, or a tree across parallel workers | One file: a 256 KiB buffered loop (a single file cannot be parallel without overlapped I/O). A tree: up to 8 workers on a shared queue; `--verify` re-reads both sides and compares FNV-1a | — | works |
 | `swift.sync` | Compare or sync trees, modes diff/update/sync | Recursive. `diff` reports and changes nothing; `update` copies newer files; `sync` copies missing, newer or different-sized ones. No mode deletes | — | works |
-| `swift.hash` | Cryptographic checksum | FNV-1a (64-bit), labelled `fnv1a64:`; refuses any other algorithm | — | partial |
+| `swift.hash` | Cryptographic checksum | SHA-256 (the default, streamed in 64 KiB chunks) and FNV-1a, each labelled in the output. Anything else is refused | — | works |
 
 ## sonar — network
 
@@ -126,7 +126,7 @@ the first manual run on Windows are what turn that into a fact.
 |---|---|---|---|---|
 | `medix.status` | Complete clinical report | Returns a fixed struct | — | static |
 | `medix.lab` | Laboratory investigations by department | Fixed table, filterable by department name | — | static |
-| `medix.conflict` | Drug-drug conflict analysis | Fixed rule table, substring match on drug names. **No cited source** | — | static |
+| `medix.conflict` | Drug-drug conflict analysis | Three fixed rules, substring match on drug names. Prints `UNVERIFIED_NOTICE` before any output: the rules were not transcribed from a cited source | — | static |
 | `medix.gst` | Pharmaceutical GST summary | Fixed figures | — | static |
 | `medix.audit` | Accreditation checklist | Fixed checklist items | — | static |
 
@@ -134,9 +134,9 @@ the first manual run on Windows are what turn that into a fact.
 
 | Status | Commands |
 |---|---|
-| works | 26 |
+| works | 27 |
 | elevation | 16 |
-| partial | 1 |
+| partial | 0 |
 | static | 5 |
 | refuses | 2 |
 | **total** | **50** |

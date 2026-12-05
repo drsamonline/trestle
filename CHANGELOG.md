@@ -207,6 +207,35 @@ one-line closers that repeated the point, "honestly" as an intensifier, and a
 five-step instruction list in PLAN.md that had been written as a task brief and
 had gone stale. Every number and claim is unchanged.
 
+## 1.8.0 — 05/12/2026
+
+`swift hash` computes SHA-256, which was the last command marked partial. Nothing
+is partial now.
+
+### Added — SHA-256
+
+Written out in `swift/src/core.rs` rather than pulled in: the workspace depends on
+clap and serde and nothing else, and a checksum is not a reason to add a TLS-sized
+tree. It streams in 64 KiB chunks, so hashing an ISO does not mean loading it into
+memory.
+
+`swift hash` defaults to `sha256` and prints `sha256:<64 hex>`. `--algo fnv1a`
+still gives the fast non-cryptographic hash, labelled as such. Anything else is
+refused with a pointer at `certutil`.
+
+Five tests cover it: the published vectors for empty input and for "abc", that the
+digest is identical however the input is chunked, the 55/56/63/64/65-byte padding
+boundaries, and the FNV-1a vector.
+
+### Changed — the `medix` interaction table says what it is
+
+Three drug-conflict rules were written from memory with no source recorded, and
+the tool called itself a "conflict analysis engine". `UNVERIFIED_NOTICE` is now
+printed before any interaction output, in both the CLI and the GUI, and the rules
+are described as sample data. Whether to license a real dataset and cite it, or
+remove the command, is still open — this makes the current state honest in the
+meantime.
+
 ## 1.7.0 — 05/12/2026
 
 The last two commands marked partial were not partial. They were fabricated, and

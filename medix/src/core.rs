@@ -3,6 +3,17 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Printed before any interaction output.
+///
+/// The three rules in `check_drug_conflicts` were written from memory, not
+/// transcribed from a source, and nothing records where they came from. A short
+/// list of uncited interactions presented as an engine is the most dangerous
+/// thing this tool could imply, so it says what it is every time.
+pub const UNVERIFIED_NOTICE: &str =
+    "Unverified sample data, not clinical guidance. These three rules were not \
+     transcribed from any cited source. Real interactions depend on dose, route, \
+     duration, comorbidity and the patient. Do not use this to check a prescription.";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LabInvestigation {
     pub code: String,

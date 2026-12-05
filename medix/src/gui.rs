@@ -224,10 +224,11 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                     append_log(EDIT_LOG, &format!("[*] Screening drug regimen: {:?}...\r\n", drugs));
                     let conflicts = core::check_drug_conflicts(&drugs);
                     if conflicts.is_empty() {
-                        append_log(EDIT_LOG, "[✓] No adverse drug-drug conflicts detected for prescribed regimen.\r\n");
+                        append_log(EDIT_LOG, &format!("[!] No match in the sample table. {}\r\n", core::UNVERIFIED_NOTICE));
                         set_statusbar_text(STATUSBAR, "No drug conflicts detected");
                     } else {
-                        append_log(EDIT_LOG, &format!("[!] WARNING: Detected {} clinical drug-drug conflicts!\r\n", conflicts.len()));
+                        append_log(EDIT_LOG, &format!("[!] WARNING: Detected {} sample drug-drug conflicts.\r\n", conflicts.len()));
+                        append_log(EDIT_LOG, &format!("[!] {}\r\n", core::UNVERIFIED_NOTICE));
                         for (idx, c) in conflicts.iter().enumerate() {
                             let row = add_listview_row(LV_CONFLICTS, idx as i32, &c.severity);
                             set_listview_subitem(LV_CONFLICTS, row, 1, &c.drug_a);

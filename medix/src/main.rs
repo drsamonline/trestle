@@ -37,6 +37,10 @@ enum Commands {
     Audit,
 }
 
+fn medix_notice() -> &'static str {
+    core::UNVERIFIED_NOTICE
+}
+
 fn main() {
     let args = Cli::parse();
     let cmd = args.command.unwrap_or(Commands::Status);
@@ -83,6 +87,8 @@ fn main() {
                 println!("{}", serde_json::to_string_pretty(&conflicts).unwrap());
             } else {
                 println!("=== Drug Interaction & Generic Conflict Engine ===");
+                println!();
+                println!("[!] {}", medix_notice());
                 if conflicts.is_empty() {
                     println!("[✓] Zero drug-drug interactions detected among prescribed medications.");
                 } else {
