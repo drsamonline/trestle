@@ -291,3 +291,42 @@ pub fn purge_residue(rep: &ResidueReport, confirmed: bool) -> Result<PurgeReport
 
     Ok(report)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One test, because it sets process-wide environment variables and cargo
+    /// runs tests on several threads.
+    #[test]
+    fn deletion_is_confined_to_the_app_data_roots() {
+        std::env::set_var("LOCALAPPDATA", "C:\\Users\\t\\AppData\\Local");
+        std::env::set_var("APPDATA", "C:\\Users\\t\\AppData\\Roaming");
+        std::env::set_var("PROGRAMDATA", "C:\\ProgramData");
+
+        // Inside a root: deletable.
+        assert!(is_deletable(Path::new("C:\\Users\\t\\AppData\\Local\\SomeApp")));
+        assert!(is_deletable(Path::new("C:\\Users\\t\\AppData\\Roaming\\SomeApp")));
+        assert!(is_deletable(Path::new("C:\\ProgramData\\SomeApp")));
+
+        // The root itself: never.
+        assert!(!is_deletable(Path::new("C:\\Users\\t\\AppData\\Local")));
+        assert!(!is_deletable(Path::new("C:\\ProgramData")));
+
+        // Outside every root: refused. These are the paths that would turn an
+        // uninstaller into a data-loss story.
+        assert!(!is_deletable(Path::new("C:\\Windows\\System32")));
+        assert!(!is_deletable(Path::new("C:\\Users\\t\\Documents\\Thesis")));
+        assert!(!is_deletable(Path::new("D:\\")));
+
+        // Nothing at all.
+        assert!(!is_deletable(Path::new("")));
+    }
+
+    #[test]
+    fn a_sibling_with_a_shared_prefix_is_not_inside_the_root() {
+        std::env::set_var("LOCALAPPDATA", "C:\\Users\\t\\AppData\\Local");
+        // "LocalBackup" starts with "Local" but is a different folder.
+        assert!(!is_deletable(Path::new("C:\\Users\\t\\AppData\\LocalBackup\\SomeApp")));
+    }
+}

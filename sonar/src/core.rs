@@ -140,3 +140,40 @@ pub fn scan_subnet(subnet_spec: &str) -> Result<SubnetScanReport, String> {
         active_hosts: hosts,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_prefix_from_a_cidr() {
+        assert_eq!(subnet_prefix("192.168.1.0/24").unwrap(), "192.168.1");
+        assert_eq!(subnet_prefix("10.0.0.0/16").unwrap(), "10.0.0");
+    }
+
+    #[test]
+    fn reads_the_prefix_from_a_bare_address() {
+        assert_eq!(subnet_prefix("192.168.1.0").unwrap(), "192.168.1");
+        assert_eq!(subnet_prefix("192.168.1").unwrap(), "192.168.1");
+    }
+
+    #[test]
+    fn tolerates_surrounding_space() {
+        assert_eq!(subnet_prefix("  192.168.1.0/24  ").unwrap(), "192.168.1");
+    }
+
+    #[test]
+    fn refuses_a_subnet_it_cannot_read() {
+        // These used to fall back to 192.168.1 and scan a network nobody named.
+        assert!(subnet_prefix("").is_err());
+        assert!(subnet_prefix("192.168").is_err());
+        assert!(subnet_prefix("192.168.1.1.1").is_err());
+    }
+
+    #[test]
+    fn refuses_an_octet_out_of_range() {
+        assert!(subnet_prefix("999.1.1.0/24").is_err());
+        assert!(subnet_prefix("192.168.300.0").is_err());
+        assert!(subnet_prefix("192.168.x.0").is_err());
+    }
+}
