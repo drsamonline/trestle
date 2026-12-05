@@ -56,6 +56,10 @@ fn get_theme() -> &'static Win10Theme {
 }
 
 fn main() {
+    // Native-resolution drawing. Without this Windows bitmap-scales the
+    // window and 125% / 150% displays look soft.
+    enable_dpi_awareness();
+
     let test_mode = std::env::var("VANISH_TEST_MODE").is_ok()
         || std::env::var("GUI_TEST_MODE").is_ok();
 
@@ -86,7 +90,7 @@ fn main() {
             class_name.as_ptr(),
             title.as_ptr(),
             WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-            80, 80, 880, 750,
+            scale(80), scale(80), scale(880), scale(750),
             0, 0, 0, null_mut(),
         );
 

@@ -364,6 +364,7 @@ extern "system" {
     pub fn SetFocus(hWnd: HWND) -> HWND;
     pub fn GetFocus() -> HWND;
     pub fn GetDC(hWnd: HWND) -> HDC;
+    pub fn SetProcessDPIAware() -> i32;
     pub fn ReleaseDC(hWnd: HWND, hDC: HDC) -> i32;
 }
 
@@ -445,6 +446,41 @@ pub enum ButtonKind {
     Secondary,
     Danger,
     Success,
+}
+
+static mut PROCESS_DPI: u32 = 0;
+
+/// Opt the process into DPI awareness and remember the display DPI.
+///
+/// Call this once, before any window exists. Without it Windows draws the window
+/// at 96 DPI and bitmap-scales the result, which is why a 125% or 150% display
+/// looked soft. With it the window is drawn at native resolution and the layout
+/// numbers below are scaled to match.
+pub fn enable_dpi_awareness() {
+    unsafe {
+        SetProcessDPIAware();
+        PROCESS_DPI = system_dpi();
+    }
+}
+
+/// The display DPI, captured by `enable_dpi_awareness` or read live if it was
+/// never called.
+pub fn dpi() -> u32 {
+    unsafe {
+        if PROCESS_DPI != 0 {
+            PROCESS_DPI
+        } else {
+            system_dpi()
+        }
+    }
+}
+
+/// Scale a number written for 96 DPI to the current display.
+///
+/// Every `create_*` helper passes its rectangle through this, so layouts are
+/// still written in 96-DPI numbers and land correctly at 125%, 150% and 200%.
+pub fn scale(v: i32) -> i32 {
+    ((v as f32) * (dpi() as f32) / 96.0).round() as i32
 }
 
 /// The shared look for all twelve tools.
@@ -544,15 +580,11 @@ impl Win10Theme {
         let segoe = to_wide("Segoe UI");
         let consolas = to_wide("Consolas");
 
-        // Deliberately NOT scaled by DPI yet.
-        //
-        // The process is DPI-unaware, so Windows already bitmap-scales the whole
-        // window by the display factor. Scaling the font as well would multiply
-        // twice — 13 px text would render at roughly 29 px inside a 26 px button
-        // and clip. Getting this right means making the process DPI-aware and
-        // scaling the layout with `px()` in the same change; `dpi` and `px()` are
-        // here for that pass. Until then: fixed sizes, exactly as before.
-        let height = |pt: f32| -pt.round() as i32;
+        // Scaled with the layout. The process is DPI-aware now and every control
+        // rectangle goes through `scale()`, so a bigger font lands in a bigger
+        // button instead of clipping out of the old one.
+        let scale_factor = dpi as f32 / 96.0;
+        let height = |pt: f32| -((pt * scale_factor).round() as i32);
 
         unsafe {
             let font_regular = CreateFontW(
@@ -747,40 +779,53 @@ pub fn paint_header(
     theme: &Win10Theme,
 ) {
     unsafe {
-        let header_rect = RECT { left: 0, top: 0, right: client_width, bottom: 62 };
+        // Every number here is in 96-DPI units and scaled, because the controls
+        // below the header are scaled too: a fixed 62 px band next to a group box
+        // that moved to 87 px would leave a gap at 125%.
+        let band = scale(62);
+        let header_rect = RECT { left: 0, top: 0, right: client_width, bottom: band };
         FillRect(hdc, &header_rect, theme.header_brush);
 
         let stripe_brush = CreateSolidBrush(accent_rgb);
-        let stripe_rect = RECT { left: 0, top: 59, right: client_width, bottom: 62 };
+        let stripe_rect = RECT { left: 0, top: band - scale(3), right: client_width, bottom: band };
         FillRect(hdc, &stripe_rect, stripe_brush);
         DeleteObject(stripe_brush as usize);
 
         SetBkMode(hdc, 1);
 
-        SetTextColor(hdc, rgb(16, 16, 16));
+        SetTextColor(hdc, theme.text);
         let prev_font = SelectObject(hdc, theme.font_title);
         let wide_title = to_wide(title);
-        let mut title_rect = RECT { left: 20, top: 8, right: client_width - 150, bottom: 34 };
+        let mut title_rect = RECT {
+            left: scale(20), top: scale(8),
+            right: client_width - scale(150), bottom: scale(34),
+        };
         DrawTextW(hdc, wide_title.as_ptr(), -1, &mut title_rect, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
         SelectObject(hdc, theme.font_regular);
-        SetTextColor(hdc, rgb(100, 100, 100));
+        SetTextColor(hdc, theme.text_dim);
         let wide_sub = to_wide(subtitle);
-        let mut sub_rect = RECT { left: 20, top: 34, right: client_width - 150, bottom: 54 };
+        let mut sub_rect = RECT {
+            left: scale(20), top: scale(34),
+            right: client_width - scale(150), bottom: scale(54),
+        };
         DrawTextW(hdc, wide_sub.as_ptr(), -1, &mut sub_rect, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
         if !badge.is_empty() {
-            let badge_bg = CreateSolidBrush(rgb(235, 243, 252));
-            let badge_rect = RECT { left: client_width - 140, top: 14, right: client_width - 20, bottom: 42 };
+            let badge_bg = CreateSolidBrush(theme.accent_dim);
+            let badge_rect = RECT {
+                left: client_width - scale(140), top: scale(14),
+                right: client_width - scale(20), bottom: scale(42),
+            };
             FillRect(hdc, &badge_rect, badge_bg);
             DeleteObject(badge_bg as usize);
 
-            let badge_border = CreateSolidBrush(rgb(180, 210, 245));
+            let badge_border = CreateSolidBrush(theme.border);
             FrameRect(hdc, &badge_rect, badge_border);
             DeleteObject(badge_border as usize);
 
             SelectObject(hdc, theme.font_semibold);
-            SetTextColor(hdc, rgb(0, 100, 190));
+            SetTextColor(hdc, theme.accent);
             let wide_badge = to_wide(badge);
             let mut b_rect = badge_rect;
             DrawTextW(hdc, wide_badge.as_ptr(), -1, &mut b_rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
@@ -807,7 +852,7 @@ pub fn create_win10_button(
             wide_btn.as_ptr(),
             wide_text.as_ptr(),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-            x, y, w, h,
+            scale(x), scale(y), scale(w), scale(h),
             parent, id, 0, null_mut(),
         )
     }
@@ -830,7 +875,7 @@ pub fn create_label(
             wide_static.as_ptr(),
             wide_text.as_ptr(),
             WS_CHILD | WS_VISIBLE | SS_LEFT,
-            x, y, w, h,
+            scale(x), scale(y), scale(w), scale(h),
             parent, 0, 0, null_mut(),
         );
         if font != 0 {
@@ -858,7 +903,7 @@ pub fn create_edit(
             wide_edit.as_ptr(),
             wide_text.as_ptr(),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_LEFT | ES_AUTOHSCROLL,
-            x, y, w, h,
+            scale(x), scale(y), scale(w), scale(h),
             parent, id, 0, null_mut(),
         );
         if font != 0 {
@@ -885,7 +930,7 @@ pub fn create_combobox(
             wide_combo.as_ptr(),
             null_mut(),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
-            x, y, w, h,
+            scale(x), scale(y), scale(w), scale(h),
             parent, id, 0, null_mut(),
         );
         if font != 0 {
@@ -919,7 +964,7 @@ pub fn create_groupbox(
             wide_btn.as_ptr(),
             wide_title.as_ptr(),
             WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
-            x, y, w, h,
+            scale(x), scale(y), scale(w), scale(h),
             parent, 0, 0, null_mut(),
         );
         if font != 0 {
@@ -948,7 +993,7 @@ pub fn create_checkbox(
             wide_btn.as_ptr(),
             wide_text.as_ptr(),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
-            x, y, w, h,
+            scale(x), scale(y), scale(w), scale(h),
             parent, id, 0, null_mut(),
         );
         if font != 0 {
@@ -990,7 +1035,7 @@ pub fn create_log_terminal(
             wide_edit.as_ptr(),
             null_mut(),
             WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY,
-            x, y, w, h,
+            scale(x), scale(y), scale(w), scale(h),
             parent, id, 0, null_mut(),
         );
         if font != 0 {
@@ -1043,7 +1088,7 @@ pub fn create_listview(
             wide_lv.as_ptr(),
             null_mut(),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
-            x, y, w, h,
+            scale(x), scale(y), scale(w), scale(h),
             parent, id, 0, null_mut(),
         );
         if font != 0 {
@@ -1468,7 +1513,7 @@ pub fn create_progressbar(parent: HWND, id: usize, x: i32, y: i32, w: i32, h: i3
             class_name.as_ptr(),
             null_mut(),
             WS_CHILD | WS_VISIBLE | PBS_SMOOTH,
-            x, y, w, h,
+            scale(x), scale(y), scale(w), scale(h),
             parent,
             id,
             0,
@@ -1646,7 +1691,7 @@ pub fn create_preview_pane(parent: HWND, id: usize, x: i32, y: i32, w: i32, h: i
             null_mut(),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL
                 | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_LEFT,
-            x, y, w, h,
+            scale(x), scale(y), scale(w), scale(h),
             parent,
             id,
             0,

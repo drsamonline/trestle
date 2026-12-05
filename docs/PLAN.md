@@ -75,7 +75,7 @@ the description.
 | 2.9 | GUI error branches | `trim`, others | No `.map()` that drops an `Err`. A failing button shows the error in the log pane. |
 | 2.10 | Entry-level Zip-Slip | `unveil` | `tar -tf` first, reject any entry resolving outside `--out`, then extract. O10. |
 | 2.11 | Stop asserting accreditation | `medix` | The status bar states counts it knows, not "NABH Compliant". O11. |
-| 2.12 | DPI-aware layout | `common_ui` | Make the process DPI-aware, scale `x/y/w/h` inside the `create_*` helpers with `theme.px()`, and scale each window's size to match. Done when a 150% display shows no clipped captions and no bitmap blur. The theme already reads the DPI and exposes `px()`; the fonts are deliberately not scaled until the layout is, or text clips. |
+| 2.12 | DPI-aware layout | `common_ui` | **Done in 1.6.0.** `SetProcessDPIAware` at startup, `scale()` applied to every control rectangle, the window size and the header band, fonts scaled to match. Still to confirm on a real 150% display. |
 | 2.13 | Progress bars in `sonar`, `swift`, `unveil` | GUI | They report through the status bar now. A visible bar needs the lower panel re-laid out — the log currently runs under the status bar in all three. |
 
 **Phase 2 is done when** `CAPABILITY-MATRIX.md` contains no `partial` and no

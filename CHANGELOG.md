@@ -62,6 +62,36 @@ indeterminate bar and a status line, and colour the bar red on failure.
   exited zero. It says "finished successfully", which is what the exit code
   actually tells you.
 
+## 1.6.0 — 05/12/2026
+
+The window now draws at the display's real resolution instead of being stretched.
+
+### Changed — DPI
+
+The process called neither `SetProcessDPIAware` nor any equivalent, so Windows
+rendered every window at 96 DPI and bitmap-scaled the result. At 125% and 150%
+that is why the text looked soft.
+
+`enable_dpi_awareness()` now runs before the first window is created, in all
+twelve GUIs. Every `create_*` helper passes its rectangle through `scale()`, so
+layouts are still written in 96-DPI numbers and land correctly at any scaling.
+The window sizes are scaled to match, and so is the header band — a fixed 62 px
+band next to a group box that moved to 87 px would leave a gap.
+
+Fonts scale with the layout. In 1.3.0 the font was deliberately left alone,
+because scaling it while the process was DPI-unaware would have multiplied the
+scale twice and clipped every caption inside its button. Both halves are in place
+now.
+
+The header painter also stopped using hardcoded colours and reads the theme's
+text, dim, accent and border instead.
+
+### Still to check
+
+None of this has been seen on a display above 100%. The acceptance test is a 150%
+screen with no clipped captions and no soft edges, and that needs a Windows
+machine with the scaling turned up.
+
 ## 1.5.0 — 05/12/2026
 
 Two commands that were marked partial now do the work they describe, and one

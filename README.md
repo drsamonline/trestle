@@ -51,7 +51,8 @@ A trestle is the frame you put a board on. The tools are the work.
 
 Each tool builds a console binary and a GUI binary. The GUI ones use
 `#![windows_subsystem = "windows"]`, so they open without a console window
-flashing first.
+flashing first. They draw at the display's native resolution, so a 125% or 150%
+screen gets sharp text rather than a stretched bitmap.
 
 ## Where it actually stands
 
