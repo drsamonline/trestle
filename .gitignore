@@ -22,6 +22,10 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
+# Python bytecode from the generator scripts
+__pycache__/
+*.pyc
+
 # Local scratch
 *.log
 smoke-report.md
