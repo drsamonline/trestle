@@ -224,7 +224,7 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
 
         WM_DRAWITEM => {
             let dis = &*(lparam as *const DRAWITEMSTRUCT);
-            draw_win10_button(dis, get_button_kind(dis.CtlID), theme.font_regular);
+            draw_win10_button(dis, get_button_kind(dis.CtlID as usize), theme.font_regular);
             1
         }
 
