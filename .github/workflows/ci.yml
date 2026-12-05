@@ -237,6 +237,28 @@ jobs:
           # PowerShell hands the step that exit code unless we set it explicitly.
           exit 0
 
+      # Downloads from github.com/MoscaDotTo/Winapp2 for real. This is the only
+      # network call any tool makes, and the only way to know the URL, the
+      # header check and the staging rename all work.
+      - name: Functional — vanish update fetches the rule set
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & target\release\vanish.exe update
+          if ($LASTEXITCODE -ne 0) { Write-Error "vanish update exited $LASTEXITCODE"; exit 1 }
+
+          $db = "target\release\databases\Winapp2.ini"
+          if (-not (Test-Path $db)) { Write-Error "no database at $db"; exit 1 }
+          $size = (Get-Item $db).Length
+          $entries = (Select-String -Path $db -Pattern '^\[' -AllMatches).Count
+          Write-Host "  $db  $([math]::Round($size/1KB)) KB  $entries sections"
+          if ($size -lt 50000) { Write-Error "file is suspiciously small ($size bytes)"; exit 1 }
+          if ($entries -lt 500) { Write-Error "only $entries sections; the rule set has thousands"; exit 1 }
+          $head = Get-Content $db -TotalCount 8 -Raw
+          if ($head -notmatch "CC-BY-SA") { Write-Error "header lost its licence line"; exit 1 }
+          Write-Host "OK: rule set fetched, $entries sections"
+          exit 0
+
       - name: Upload smoke report
         if: always()
         uses: actions/upload-artifact@v4
