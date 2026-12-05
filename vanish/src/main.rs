@@ -285,7 +285,7 @@ fn main() {
             }
         }
         Commands::Update { aggressive } => {
-            match update_databases(aggressive) {
+            match core::update_databases(aggressive) {
                 Ok(list) => {
                     if args.json {
                         println!("{}", serde_json::to_string_pretty(&list).unwrap());
