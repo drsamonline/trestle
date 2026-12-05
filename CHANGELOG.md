@@ -13,14 +13,14 @@ and real progress feedback on the operations that run for minutes.
 up, and gains a flat Fluent light palette, a DPI scale, a secondary text colour,
 semantic colours (ok / warn / bad) and two more brushes.
 
-- **DPI plumbing, not yet applied.** The theme reads the display DPI from
+- DPI plumbing, not yet applied. The theme reads the display DPI from
   `GetDeviceCaps(LOGPIXELSY)` and exposes `theme.px(24)`, but nothing is scaled
   by it yet. That is deliberate: the process is DPI-unaware, so Windows already
   bitmap-scales the whole window, and scaling the font on top would multiply
   twice — 13 px text rendering at ~29 px inside a 26 px button, clipping every
   caption. Doing this properly means making the process DPI-aware and scaling the
   layout in the same change. Recorded in `docs/PLAN.md` rather than half-done.
-- **High-contrast fallback.** If the user has a high-contrast theme on,
+- High-contrast fallback. If the user has a high-contrast theme on,
   `SystemParametersInfoW(SPI_GETHIGHCONTRAST)` is checked and the palette is
   replaced with the system colours. A hand-picked palette is the wrong thing to
   draw with when someone has told Windows what they need.
@@ -157,7 +157,7 @@ had gone stale. Every number and claim is unchanged.
 
 ### Added
 
-- **Support block**, matching the pattern the other drsamonline repositories use:
+- Support block, matching the pattern the other drsamonline repositories use:
   `<!-- support:sweep -->` plus a table in `README.md`, and a Support section on
   the landing page with the UPI QR, GitHub Sponsors, Ko-fi, PayPal, the book
   store, the project index and email. The QR is `docs/assets/upi-qr.svg`.
@@ -255,21 +255,21 @@ real code improvements.
 
 ### Added
 
-- **`index.html`** — the landing page. Blueprint aesthetic, a technical elevation
+- `index.html` — the landing page. Blueprint aesthetic, a technical elevation
   of the trestle, and a **status ledger of all 49 commands** that is generated
   from `docs/CAPABILITY-MATRIX.md` rather than written by hand.
-- **`demo/index.html`** — an interface preview with two modes. The terminal
+- `demo/index.html` — an interface preview with two modes. The terminal
   accepts the real command grammar and prints real help text; the Interface tab
   renders each tool's window from the real control labels in its `gui.rs`
   (group boxes, button captions, checkbox labels, list-view columns, status bar).
   It runs nothing, and says so in a banner that cannot be scrolled away.
-- **`scripts/build_site.py`** — generates the landing page's command data from
+- `scripts/build_site.py` — generates the landing page's command data from
   the matrix. `--check` fails if the page has drifted.
-- **`scripts/build_demo.py`** — generates the demo's data from the source:
+- `scripts/build_demo.py` — generates the demo's data from the source:
   commands, GUI anatomy, and the static tables `medix` ships. `--check` likewise.
-- **`.github/workflows/pages.yml`** — publishes the landing page and demo to
+- `.github/workflows/pages.yml` — publishes the landing page and demo to
   GitHub Pages.
-- **11 tests**, the first in the project: seven for the `vanish` INI parser,
+- 11 tests, the first in the project: seven for the `vanish` INI parser,
   four for the `unveil` traversal guard.
 - `common_ui::is_elevated()`, `elevation_message()` and `require_elevation()`.
 
