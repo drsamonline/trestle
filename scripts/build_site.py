@@ -123,6 +123,21 @@ def main() -> int:
     html = SITE.read_text(encoding="utf-8")
     updated = render(html, payload(commands))
 
+    # A referenced file that is not in the repository ships as a broken image.
+    # The Pages workflow has its own check against the upload; this one catches a
+    # mistyped path before it ever gets that far.
+    missing = []
+    for ref in re.findall(r'(?:src|href)="([^"]+)"', html):
+        if ref.startswith(("http://", "https://", "#", "mailto:", "data:")):
+            continue
+        clean = ref.split("#")[0].split("?")[0]
+        if clean and not (ROOT / clean).exists():
+            missing.append(ref)
+    if missing:
+        for ref in missing:
+            print(f"index.html references {ref}, which does not exist", file=sys.stderr)
+        return 1
+
     if "--check" in sys.argv:
         if html != updated:
             print("index.html is stale. Run: python scripts/build_site.py", file=sys.stderr)

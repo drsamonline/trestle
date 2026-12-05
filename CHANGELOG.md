@@ -209,14 +209,21 @@ had gone stale. Every number and claim is unchanged.
 
 ## Unreleased
 
+### Fixed
+
+- The Pages workflow assembled `_site` from `index.html`, `demo/` and the licence
+  files, and never copied `docs/`. The support block's UPI QR lives at
+  `docs/assets/upi-qr.svg`, so the published page pointed at a file that was not
+  uploaded and the image came out broken. `docs/` is copied now.
+- The landing page's install panel said 14 commands need an admin prompt. It is
+  16 since `trim standby` and `trim cache` were implemented.
+
 ### Added
 
 - Support block, matching the pattern the other drsamonline repositories use:
   `<!-- support:sweep -->` plus a table in `README.md`, and a Support section on
   the landing page with the UPI QR, GitHub Sponsors, Ko-fi, PayPal, the book
   store, the project index and email. The QR is `docs/assets/upi-qr.svg`.
-- The landing page's install panel said 14 commands need an admin prompt; it is
-  16 since `trim standby` and `trim cache` were implemented. Corrected.
 
 ## 1.2.1 — 05/12/2026
 

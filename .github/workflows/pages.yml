@@ -33,13 +33,47 @@ jobs:
           python3 scripts/build_site.py --check
           python3 scripts/build_demo.py --check
 
+      # docs/assets holds the UPI QR the support block shows. It was not being
+      # copied, so the published page pointed at a file that was not there and
+      # the image came out broken.
       - name: Assemble the site
         run: |
           mkdir -p _site
           cp index.html _site/
           cp -r demo _site/
+          cp -r docs _site/
           cp LICENSE NOTICE DISCLAIMER.md PRIVACY.md _site/ 2>/dev/null || true
-          ls -R _site | head -30
+          ls -R _site | head -40
+
+      # A broken image ships silently. This reads every local src and href out of
+      # the two pages and checks the target exists in the upload.
+      - name: Every referenced asset is in the upload
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+          site = pathlib.Path("_site")
+          missing = []
+          for page in [site / "index.html", site / "demo" / "index.html"]:
+              if not page.exists():
+                  missing.append(f"{page} is missing")
+                  continue
+              html = page.read_text(encoding="utf-8")
+              for ref in re.findall(r'(?:src|href)="([^"]+)"', html):
+                  if ref.startswith(("http://", "https://", "#", "mailto:", "data:")):
+                      continue
+                  clean = ref.split("#")[0].split("?")[0]
+                  if not clean:
+                      continue
+                  target = (page.parent / clean).resolve()
+                  if not target.exists():
+                      missing.append(f"{page.relative_to(site)} -> {ref}")
+          if missing:
+              print("Referenced but not in _site:", file=sys.stderr)
+              for m in missing:
+                  print("  " + m, file=sys.stderr)
+              sys.exit(1)
+          print("OK: every referenced asset is in _site")
+          PY
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
