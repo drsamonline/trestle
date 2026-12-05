@@ -21,6 +21,7 @@ the choice.
 | D4 | **Fix fabricated success now, not in Phase 2.** | Twelve commands reported work they had not done. Shipping one commit of a known lie on a destructive path — a USB drive that was never written — is not a defensible staging decision. Signature-preserving fixes only. |
 | D5 | **Reframe `medix`, do not rebuild it.** | It holds no records and has no database. Calling it "Healthcare Records" is the defect. The name stays (it is a tool), the description and the disclaimer change, and sourcing the interaction table becomes Phase 2 work. |
 | D6 | **Windows x64 only.** | `common_ui` is raw Win32 FFI and every tool uses `std::os::windows`. A cross-platform story would mean rewriting all of it. Say so in the README rather than implying otherwise. |
+| D8 | **`trestle` dispatches, it does not reimplement.** | The fifty command handlers live in the twelve `main.rs` files and print their own output. A single binary that reimplemented them would drift from the tools the first time either changed. `trestle` finds the right binary, passes the arguments through and returns the exit code, so there is one implementation and it is the one being tested. |
 | D7 | **Version 1.0.0, no pre-release suffix.** | These are the version numbers the crates already carry. Bumping to 0.x would imply a rewrite that has not happened. |
 
 ---
@@ -84,6 +85,11 @@ the description.
 ---
 
 ## Phase 3 — One handle
+
+**Started in 1.9.0.** `trestle ops` reads the command table out of
+`docs/CAPABILITY-MATRIX.md` at compile time, and `trestle <tool> <command>`
+dispatches to the tool's own binary. What is left is 3.4 (whether the per-tool
+CLI binaries stay) and 3.5 (the manifest as JSON, which `ops --json` now does).
 
 The point of the name. Twelve binaries become one command, the way `savehorse`
 did it.

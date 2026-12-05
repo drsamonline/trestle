@@ -207,6 +207,37 @@ one-line closers that repeated the point, "honestly" as an intensifier, and a
 five-step instruction list in PLAN.md that had been written as a task brief and
 had gone stale. Every number and claim is unchanged.
 
+## 1.9.0 — 05/12/2026
+
+One entry point. `trestle <tool> <command>` runs any of the fifty commands, and
+`trestle ops` lists them.
+
+### Added — the `trestle` binary
+
+It is a dispatcher, not a reimplementation. It finds the tool's binary in its own
+folder, passes the arguments through untouched and returns that binary's exit
+code. The alternative — copying fifty command handlers into one `main.rs` — would
+have produced two implementations of every command that drift apart the first
+time either changes.
+
+- `trestle` with no arguments lists the twelve tools and their command counts.
+- `trestle ops` prints every command with its state, `--tool` and `--state` filter
+  it, and `--json` emits the same data for a script.
+- `trestle <tool> <command> [flags]` runs that command. The tools still work on
+  their own, so nothing depends on the launcher.
+- An unknown tool name is refused with the list, and a missing binary says which
+  file it expected and where.
+
+The command table is read from `docs/CAPABILITY-MATRIX.md` at compile time with
+`include_str!`, so the launcher, the landing page and the audit script all read
+the same document.
+
+### Changed
+
+- Releases now put `trestle.exe` in every zip, beside that tool's two binaries.
+- CI builds 25 binaries instead of 24 and runs `trestle ops` and
+  `trestle trim status` against them.
+
 ## 1.8.0 — 05/12/2026
 
 `swift hash` computes SHA-256, which was the last command marked partial. Nothing

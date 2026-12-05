@@ -92,7 +92,19 @@ zips, one per tool.
 ## Running it
 
 ```
-<tool> <command> [--flag value]
+trestle <tool> <command> [--flag value]
+```
+
+`trestle` is a dispatcher. It finds the tool's binary in its own folder, passes
+the arguments through untouched and returns its exit code. Every tool still runs
+on its own — `trim status` works exactly as `trestle trim status` — so nothing
+depends on the launcher.
+
+```
+trestle                     the twelve tools
+trestle ops                 every command, with its state
+trestle ops --state refuses just the ones that do not work
+trestle <tool> --help       that tool's own help
 ```
 
 ```powershell

@@ -297,6 +297,35 @@ jobs:
           if ($failed) { Write-Error "GUI smoke failed: $($failed -join ', ')"; exit 1 }
           Write-Host "OK: 12 GUI binaries created their windows"
 
+      # trestle is a dispatcher: it finds the tool binary beside it and passes
+      # the arguments through. This proves both halves — the manifest and the
+      # dispatch — against the binaries the build just produced.
+      - name: Functional — trestle dispatches to the tools
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $ops = (& target\release\trestle.exe ops).Trim()
+          $count = (($ops -split "`n") | Where-Object { $_ -match "^\s+\S+\s+(works|elevation|static|refuses|partial)$" }).Count
+          Write-Host "  ops listed: $count"
+          if ($count -ne 50) { Write-Error "expected 50 commands from trestle ops, got $count"; exit 1 }
+
+          $json = & target\release\trestle.exe ops --json
+          if ($LASTEXITCODE -ne 0) { Write-Error "ops --json failed"; exit 1 }
+          $parsed = $json | ConvertFrom-Json
+          if ($parsed.Count -ne 50) { Write-Error "ops --json returned $($parsed.Count)"; exit 1 }
+
+          Write-Host "  trestle trim status:"
+          & target\release\trestle.exe trim status
+          if ($LASTEXITCODE -ne 0) { Write-Error "trestle trim status exited $LASTEXITCODE"; exit 1 }
+
+          Write-Host "  an unknown tool is refused:"
+          & target\release\trestle.exe notatool 2>$null
+          if ($LASTEXITCODE -eq 0) { Write-Error "an unknown tool should fail"; exit 1 }
+
+          Write-Host "OK: trestle lists 50 commands and dispatches"
+          exit 0
+
       - name: Upload smoke report
         if: always()
         uses: actions/upload-artifact@v4
