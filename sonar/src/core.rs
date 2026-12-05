@@ -66,10 +66,16 @@ fn subnet_prefix(spec: &str) -> Result<String, String> {
         return Err("A subnet is required, for example 192.168.1.0/24".into());
     }
     let octets: Vec<&str> = base.split('.').collect();
-    if octets.len() < 3 {
-        return Err(format!("'{}' is not a subnet. Use three octets, for example 192.168.1.0/24", spec));
+    // Three octets (a /24) or four (a host inside one). Five is a typo, and
+    // taking the first three of it is exactly the silent fallback this function
+    // exists to prevent.
+    if octets.len() < 3 || octets.len() > 4 {
+        return Err(format!(
+            "'{}' is not a subnet. Use three or four octets, for example 192.168.1.0/24",
+            spec
+        ));
     }
-    for o in &octets[..3] {
+    for o in &octets[..] {
         match o.parse::<u16>() {
             Ok(v) if v <= 255 => {}
             _ => return Err(format!("'{}' is not a valid octet in '{}'", o, spec)),
