@@ -43,6 +43,20 @@ on Windows" reports.
 the Zip-Slip guard can be tested. The entry-name half is still missing and is
 recorded as O10.
 
+### Fixed — found by the first CI run
+
+- `--json` was declared per tool without `global = true` in eleven of twelve
+  tools, so `purge status --json` — the form the README documents — failed with
+  `error: unexpected argument found`. It is global everywhere now, and both
+  positions work. The static audit could not see this; the smoke run did.
+
+### Verified
+
+The first CI run on `windows-latest` passed every gate: the fabricated-success
+guard, the docs guard, the site and demo drift guards, `cargo test` (11 tests),
+the release build, all 24 binaries present, `--help` on all 12 CLI binaries, and
+a smoke run of 11 read-only commands. Ten exited 0.
+
 ### Known issues
 
 Unchanged from 1.0.0, plus O10 (entry-level Zip-Slip) and O11 (`medix` asserts

@@ -40,6 +40,7 @@ added this document. Where it says **open**, it is queued in `PLAN.md`.
 | Commands that need elevation | 14 |
 | …that now check for it before running | 14 |
 | Tests | 11 |
+| Commands observed running on Windows | 10 of 11 read-only (one CLI defect, since fixed) |
 | Tests | 0 |
 
 The single worst pattern: **`Err(_) => Ok(...)`**. Seven occurrences, in
@@ -185,6 +186,34 @@ strings that were never looked up.
 strings, not verified keys — that stays open as **O4**.
 
 ---
+
+## Found by the first CI run — fixed
+
+### O12. `--json` was not global, so the documented example failed
+
+The first smoke run on `windows-latest` executed eleven read-only commands.
+Ten exited 0. One did not:
+
+```
+| `purge status --json` | 2 | 0 | error: unexpected argument found |
+```
+
+`--json` was declared on the top-level `Cli` struct without `global = true` in
+eleven of the twelve tools, so it was only accepted *before* the subcommand.
+The README documented `purge status --json`, which is the natural way to write
+it and the way anyone would try first. `vanish` already had `global = true`,
+which is why the inconsistency survived review.
+
+**Fixed.** `--json` is global in all twelve tools, so both `purge --json status`
+and `purge status --json` work. The static claim audit could not catch this —
+it compares command names, not flags. The smoke run could, and did, which is the
+argument for running commands rather than reading them.
+
+**Everything else passed.** `frame list`, `purge status`, `titan status`,
+`trim status`, `vanish status`, `uproot list` (1.6 s — it enumerates three
+registry roots), `medix status`, `medix lab`, `medix gst`, `medix audit` all
+exited 0 on a real Windows runner. That is the first time any of these has been
+observed running.
 
 ## Open
 

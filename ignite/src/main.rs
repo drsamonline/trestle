@@ -10,7 +10,10 @@ struct Cli {
     #[command(subcommand)]
     command: Option<Commands>,
 
-    #[arg(long, help = "Output telemetry in structured JSON")]
+    // global so `tool <command> --json` works as well as `tool --json <command>`.
+    // It was not, and the README example `purge status --json` failed with
+    // "unexpected argument" — caught by the CI smoke run. See docs/AUDIT.md O12.
+    #[arg(long, global = true, help = "Output telemetry in structured JSON")]
     json: bool,
 }
 
