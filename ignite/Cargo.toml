@@ -1,0 +1,23 @@
+[package]
+name = "ignite"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Bootloader BCD Editor & Bootable Drive Creator application rebuilt from clean-room specifications"
+
+[[bin]]
+name = "ignite"
+path = "src/main.rs"
+
+[[bin]]
+name = "ignite-gui"
+path = "src/gui.rs"
+
+[dependencies]
+clap.workspace = true
+common_ui.workspace = true
+serde.workspace = true
+serde_json.workspace = true

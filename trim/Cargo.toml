@@ -1,0 +1,23 @@
+[package]
+name = "trim"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "RAM Working Set Optimizer & Cache Purger application rebuilt from clean-room specifications"
+
+[[bin]]
+name = "trim"
+path = "src/main.rs"
+
+[[bin]]
+name = "trim-gui"
+path = "src/gui.rs"
+
+[dependencies]
+clap.workspace = true
+common_ui.workspace = true
+serde.workspace = true
+serde_json.workspace = true

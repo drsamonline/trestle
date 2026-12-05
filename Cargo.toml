@@ -1,0 +1,38 @@
+[workspace]
+resolver = "2"
+members = [
+    "common_ui",
+    "frame",
+    "ignite",
+    "medix",
+    "purge",
+    "servant",
+    "sonar",
+    "swift",
+    "titan",
+    "trim",
+    "unveil",
+    "uproot",
+    "vanish",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.75"
+license = "PolyForm-Noncommercial-1.0.0"
+authors = ["Dr Sohil Momin"]
+repository = "https://github.com/drsamonline/trestle"
+
+[workspace.dependencies]
+clap = { version = "4.5", default-features = false, features = ["derive", "std", "help", "usage"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+common_ui = { path = "common_ui" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

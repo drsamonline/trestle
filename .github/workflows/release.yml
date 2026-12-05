@@ -1,0 +1,82 @@
+name: Release
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (e.g. v1.0.0)'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    name: build and publish
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Check the tag agrees with Cargo.toml
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.inputs.tag }}"
+          if (-not $tag) { $tag = $env:GITHUB_REF_NAME }
+          $tagVersion = $tag.TrimStart("v")
+          $cargoVersion = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          if ($tagVersion -ne $cargoVersion) {
+            Write-Error "Tag $tag says $tagVersion, Cargo.toml says $cargoVersion."
+            exit 1
+          }
+          Write-Host "OK: $tag matches Cargo.toml."
+
+      - name: Guard — code and documentation agree
+        shell: pwsh
+        run: python scripts/audit_claims.py
+
+      - name: Build
+        run: cargo build --workspace --release --locked
+
+      - name: Package one zip per tool
+        shell: pwsh
+        run: |
+          $tools = @("frame","ignite","medix","purge","servant","sonar",
+                       "swift","titan","trim","unveil","uproot","vanish")
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          foreach ($s in $tools) {
+            $stage = "dist\$s"
+            New-Item -ItemType Directory -Force -Path $stage | Out-Null
+            Copy-Item "target\release\$s.exe"     "$stage\" -ErrorAction Stop
+            Copy-Item "target\release\$s-gui.exe" "$stage\" -ErrorAction Stop
+            Copy-Item LICENSE, NOTICE, DISCLAIMER.md "$stage\"
+            if ($s -eq "vanish") {
+              Copy-Item databases\README.md "$stage\README-databases.md"
+              Copy-Item scripts\fetch_databases.ps1 "$stage\"
+            }
+            Compress-Archive -Path "$stage\*" -DestinationPath "dist\trestle-$s-$version-x64.zip" -Force
+          }
+          # The databases are CC-BY-SA and are never shipped. See NOTICE.
+          Get-ChildItem dist\*.zip | ForEach-Object { Write-Host "$($_.Name)  $([math]::Round($_.Length/1KB)) KB" }
+
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.event.inputs.tag }}"
+          if (-not $tag) { $tag = $env:GITHUB_REF_NAME }
+          gh release create $tag `
+            --title "trestle $tag" `
+            --notes-file CHANGELOG.md `
+            --generate-notes `
+            dist/*.zip

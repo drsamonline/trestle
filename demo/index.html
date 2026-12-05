@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>trestle — interface preview</title>
+<meta name="description" content="A preview of the twelve trestle tools: real help text, real Win32 control labels, and the real static tables medix ships. Nothing is executed.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b1319; --bg2:#0e1a22; --surface:#12202a; --surface2:#16262f; --surface3:#1a2b35;
+  --line:rgba(150,190,215,.14); --line2:rgba(150,190,215,.3);
+  --ink:#dfeaf2; --dim:#8fa6b6; --dim2:#6b8296;
+  --accent:#d99b3c; --ok:#4c9e78; --elev:#c98a2e; --partial:#8f9b4e; --static:#6f8494; --bad:#bd5b4c;
+  --sans:'IBM Plex Sans',-apple-system,Segoe UI,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6;overflow-x:hidden;
+  background-image:repeating-linear-gradient(0deg,transparent 0 23px,rgba(120,170,200,.035) 23px 24px),
+                   repeating-linear-gradient(90deg,transparent 0 23px,rgba(120,170,200,.035) 23px 24px)}
+a{color:inherit;text-decoration:none}
+code,.mono{font-family:var(--mono)}
+.bar{position:sticky;top:0;z-index:50;background:rgba(11,19,25,.9);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.bar__in{display:flex;align-items:center;gap:16px;height:56px;max-width:1380px;margin:0 auto;padding:0 20px}
+.wm{font-family:var(--mono);font-weight:600;font-size:16px;display:flex;align-items:center;gap:8px}
+.wm i{width:8px;height:8px;background:var(--accent);transform:rotate(45deg);display:block}
+.bar__nav{margin-left:auto;display:flex;gap:18px;align-items:center;font-size:13px;color:var(--dim)}
+.bar__nav a:hover{color:var(--ink)}
+.tabs{display:flex;gap:0;border:1px solid var(--line);border-radius:2px;overflow:hidden}
+.tab{font-family:var(--mono);font-size:12px;padding:6px 13px;color:var(--dim);cursor:pointer;background:transparent;border:0;transition:.14s}
+.tab.on{background:var(--surface2);color:var(--ink)}
+.tab:hover{color:var(--ink)}
+
+.honest{border-bottom:1px solid rgba(217,155,60,.28);background:rgba(217,155,60,.07)}
+.honest__in{max-width:1380px;margin:0 auto;padding:9px 20px;font-size:12.5px;color:#e2c48f;display:flex;gap:10px;align-items:baseline}
+.honest b{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);white-space:nowrap}
+
+.shell{display:grid;grid-template-columns:232px 1fr;max-width:1380px;margin:0 auto;min-height:calc(100vh - 104px)}
+.rail{border-right:1px solid var(--line);padding:14px 0}
+.rail__h{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim2);padding:0 16px 9px}
+.ritem{display:block;width:100%;text-align:left;background:none;border:0;color:var(--dim);cursor:pointer;
+  padding:8px 16px;font-family:var(--mono);font-size:13px;transition:.12s;border-left:2px solid transparent}
+.ritem:hover{background:var(--surface2);color:var(--ink)}
+.ritem.on{background:var(--surface2);color:var(--ink);border-left-color:var(--accent)}
+.ritem span{float:right;font-size:10.5px;color:var(--dim2)}
+.ritem.on span{color:var(--accent)}
+
+.pane{padding:20px 22px 40px;min-width:0}
+.pane__h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+.pane__h h1{font-family:var(--mono);font-size:19px;font-weight:600}
+.pane__h .sub{font-size:13px;color:var(--dim2)}
+.pane__note{font-size:13px;color:var(--dim);margin:8px 0 16px;max-width:80ch}
+
+/* terminal */
+.term{border:1px solid var(--line);background:#0a1218;border-radius:2px;overflow:hidden;display:flex;flex-direction:column;height:min(62vh,560px)}
+.term__h{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim2);
+  padding:8px 13px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;background:var(--bg2)}
+.term__out{flex:1;overflow-y:auto;padding:14px 15px;font-family:var(--mono);font-size:12.5px;line-height:1.72;color:#c3d2dd;white-space:pre-wrap;overflow-wrap:break-word}
+.term__out .p{color:var(--accent)}
+.term__out .dim{color:var(--dim2)}
+.term__out .ok{color:var(--ok)} .term__out .bad{color:var(--bad)} .term__out .warn{color:var(--elev)}
+.term__out .h{color:var(--ink);font-weight:600}
+.term__in{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 13px;background:var(--bg2)}
+.term__in span{color:var(--accent);font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+.term__in input{flex:1;background:none;border:0;color:var(--ink);font-family:var(--mono);font-size:12.5px;outline:none}
+.term__in input::placeholder{color:var(--dim2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{font-family:var(--mono);font-size:11.5px;padding:5px 9px;border:1px solid var(--line);color:var(--dim);
+  border-radius:2px;cursor:pointer;background:transparent;transition:.12s}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+
+/* status card */
+.card{border:1px solid var(--line);border-left-width:3px;background:var(--bg2);padding:14px 16px;margin:12px 0;border-radius:2px}
+.card--works{border-left-color:var(--ok)} .card--elevation{border-left-color:var(--elev)}
+.card--partial{border-left-color:var(--partial)} .card--static{border-left-color:var(--static)}
+.card--refuses{border-left-color:var(--bad)}
+.card__top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.st{font-family:var(--mono);font-size:10px;letter-spacing:.07em;text-transform:uppercase;padding:2px 7px;border:1px solid;border-radius:2px}
+.st--works{color:var(--ok);border-color:rgba(76,158,120,.45);background:rgba(76,158,120,.1)}
+.st--elevation{color:var(--elev);border-color:rgba(201,138,46,.45);background:rgba(201,138,46,.1)}
+.st--partial{color:var(--partial);border-color:rgba(143,155,78,.45);background:rgba(143,155,78,.1)}
+.st--static{color:var(--static);border-color:rgba(111,132,148,.45);background:rgba(111,132,148,.1)}
+.st--refuses{color:var(--bad);border-color:rgba(189,91,76,.5);background:rgba(189,91,76,.1)}
+.card h4{font-size:14px;font-weight:600}
+.card p{font-size:13px;color:var(--dim);margin-top:7px;max-width:82ch}
+.card code{color:#e0b872;font-size:12px}
+
+/* output tables (real medix data) */
+.otable{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11.5px;margin:10px 0;border:1px solid var(--line)}
+.otable th{text-align:left;background:var(--surface);color:var(--dim2);font-weight:500;letter-spacing:.06em;
+  text-transform:uppercase;font-size:9.5px;padding:6px 9px;border-bottom:1px solid var(--line2);position:sticky;top:0}
+.otable td{padding:6px 9px;border-bottom:1px solid rgba(150,190,215,.06);color:#c3d2dd;vertical-align:top}
+.otable tr:nth-child(even){background:rgba(255,255,255,.014)}
+.otable td.n{color:var(--dim2);width:34px}
+.sev{font-size:9.5px;padding:1px 5px;border:1px solid;border-radius:2px;letter-spacing:.06em}
+.sev--SEVERE{color:var(--bad);border-color:rgba(189,91,76,.5)}
+.sev--HIGH{color:var(--elev);border-color:rgba(201,138,46,.5)}
+.sev--MODERATE{color:var(--partial);border-color:rgba(143,155,78,.5)}
+
+/* interface mock */
+.win{border:1px solid var(--line2);background:var(--surface);border-radius:3px;overflow:hidden;box-shadow:0 18px 44px rgba(0,0,0,.34)}
+.win__t{display:flex;align-items:center;gap:10px;padding:7px 11px;background:linear-gradient(180deg,#1b2d38,#15242d);border-bottom:1px solid var(--line2)}
+.win__t b{font-family:var(--mono);font-size:12px;font-weight:600}
+.win__t .dots{margin-left:auto;display:flex;gap:14px;color:var(--dim2);font-family:var(--mono);font-size:12px}
+.win__m{display:flex;gap:16px;padding:5px 12px;background:var(--surface2);border-bottom:1px solid var(--line);font-size:11.5px;color:var(--dim)}
+.win__b{padding:13px}
+.grp{border:1px solid var(--line);border-radius:2px;padding:11px 12px 12px;margin-bottom:11px;background:rgba(255,255,255,.008)}
+.grp__t{font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--dim);margin-bottom:9px}
+.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:8px}
+.row:last-child{margin-bottom:0}
+.lbl{font-size:12px;color:var(--dim);min-width:88px}
+.field{flex:1;min-width:130px;background:#0a1218;border:1px solid var(--line2);color:var(--ink);
+  font-family:var(--mono);font-size:11.5px;padding:4px 8px;border-radius:2px;height:25px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.btn{font-size:11.5px;padding:4px 11px;background:linear-gradient(180deg,#1e303b,#17262f);border:1px solid var(--line2);
+  color:var(--ink);border-radius:2px;font-family:var(--sans);white-space:nowrap}
+.chk{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--dim)}
+.chk i{width:13px;height:13px;border:1px solid var(--line2);border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--ok)}
+.lv{border:1px solid var(--line2);border-radius:2px;overflow-x:auto;background:#0a1218}
+.lv table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:11px;min-width:520px}
+.lv th{background:var(--surface2);text-align:left;font-weight:500;font-size:10px;letter-spacing:.04em;color:var(--dim);
+  padding:5px 8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line2);white-space:nowrap}
+.lv td{padding:4px 8px;border-right:1px solid rgba(150,190,215,.06);border-bottom:1px solid rgba(150,190,215,.05);color:#b6c6d2;white-space:nowrap}
+.lv .empty{padding:16px;text-align:center;color:var(--dim2);font-size:11px}
+.log{background:#070d12;border:1px solid var(--line);border-radius:2px;padding:8px 10px;font-family:var(--mono);
+  font-size:11px;line-height:1.65;color:#8fa6b6;height:74px;overflow-y:auto;margin-top:9px}
+.sbar{display:flex;justify-content:space-between;padding:4px 10px;background:var(--surface2);border-top:1px solid var(--line2);
+  font-size:10.5px;color:var(--dim2);font-family:var(--mono);margin-top:10px}
+.mono-note{font-family:var(--mono);font-size:10.5px;color:var(--dim2);margin-top:8px}
+
+@media (max-width:860px){
+  .shell{grid-template-columns:1fr}
+  .rail{border-right:0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:2px;padding:10px}
+  .rail__h{width:100%;padding-bottom:6px}
+  .ritem{width:auto;border-left:0;border-bottom:2px solid transparent;padding:6px 10px;font-size:12px}
+  .ritem.on{border-left:0;border-bottom-color:var(--accent)}
+  .ritem span{display:none}
+  .pane{padding:16px 14px 32px}
+}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div class="bar__in">
+    <a class="wm" href="../"><i></i>trestle</a>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-mode="term">Terminal</button>
+      <button class="tab" data-mode="gui">Interface</button>
+    </div>
+    <nav class="bar__nav">
+      <a href="../">← Landing</a>
+      <a href="https://github.com/drsamonline/trestle">GitHub</a>
+      <span class="mono" style="font-size:11px;color:var(--dim2)">Windows x64</span>
+    </nav>
+  </div>
+</div>
+
+<div class="honest">
+  <div class="honest__in">
+    <b>Preview only</b>
+    <span>Nothing here runs. The help text, the window controls and medix's tables are read from the
+    source by <code>scripts/build_demo.py</code>. Where a command cannot be previewed honestly, this page
+    says so instead of printing output it made up.</span>
+  </div>
+</div>
+
+<div class="shell">
+  <div class="rail" id="rail"><div class="rail__h">Tools</div></div>
+  <div class="pane" id="pane"></div>
+</div>
+
+<script id="demo-data" type="application/json">
+{"tools":[{"name":"frame","commands":[{"name":"list","about":"List running application windows","args":[],"status":"works","needs":""},{"name":"borderless","about":"Make target window borderless fullscreen","args":[{"flag":"--hwnd","short":"-h","type":"usize,","required":true,"switch":false}],"status":"works","needs":""},{"name":"topmost","about":"Toggle always-on-top topmost state of window","args":[{"flag":"--hwnd","short":"-h","type":"usize,","required":true,"switch":false},{"flag":"--enable","short":"-e","type":"bool,","required":false,"switch":false}],"status":"works","needs":""},{"name":"restore","about":"Restore original window caption and borders","args":[{"flag":"--hwnd","short":"-h","type":"usize,","required":true,"switch":false}],"status":"works","needs":""}],"gui":{"buttons":["Refresh","Borderless","Restore"],"groups":["Target Application Selection (Select from List Below)","Transformation Controls & Options"],"checks":["Remove Caption & Thickframe Borders (WS_POPUP)","Maintain Always-On-Top (HWND_TOPMOST)"],"labels":["Target HWND:","Window Title:","Active Visible Desktop Windows:","Window Geometry & Z-Order Telemetry Stream:"],"columns":["#","HWND","Window Caption / Title","Resolution","Borderless","Topmost"],"status":["Ready | Click on any window row in the list above to target it"],"combos":[]}},{"name":"ignite","commands":[{"name":"status","about":"Display BCD boot menu entries and removable USB drives","args":[],"status":"elevation","needs":"elevation"},{"name":"timeout","about":"Set bootloader selection timeout in seconds","args":[{"flag":"--seconds","short":"-s","type":"u32,","required":true,"switch":false}],"status":"elevation","needs":"elevation"},{"name":"burn","about":"Author bootable USB drive from ISO disc image","args":[{"flag":"--iso","short":"-i","type":"String,","required":true,"switch":false},{"flag":"--drive","short":"-d","type":"String,","required":true,"switch":false},{"flag":"--fs","short":"-f","type":"String,","required":true,"switch":false}],"status":"refuses","needs":"raw device I/O, partition table, boot sector"}],"gui":{"buttons":["Browse ISO...","Burn Bootable USB","Set Timeout","Refresh"],"groups":["ISO Disc Image & Removable Target Media (Supports Drag & Drop)","Windows BCD Bootloader Configuration & Authoring Flags"],"checks":["Synchronize EFI / MBR Boot Sector","Quick Format Volume"],"labels":["ISO Image:","Target Drive:","Filesystem:","Timeout (sec):","Windows BCD Store Bootloader Manifest:","Media Authoring & BCD Operations Log:"],"columns":["#","BCD Identifier","Bootloader Title","Device Partition","Bootloader Path","Default"],"status":["Ready | Drag and drop an ISO disc image or select a USB drive to author bootable media"],"combos":[]}},{"name":"medix","commands":[{"name":"status","about":"Inspect complete clinical EHR report and diagnostic status","args":[],"status":"static","needs":""},{"name":"lab","about":"List laboratory investigations (Biochemistry, Hematology, Bacteriology, Endocrinology)","args":[{"flag":"--dept","short":"-d","type":"String,","required":false,"switch":false}],"status":"static","needs":""},{"name":"conflict","about":"Execute drug-drug and generic conflict analysis engine","args":[{"flag":"--drugs","short":"-d","type":"String,","required":false,"switch":false}],"status":"static","needs":""},{"name":"gst","about":"Display pharmaceutical and clinical GST statutory tax summary (GSTR-1 / GSTR-3B)","args":[],"status":"static","needs":""},{"name":"audit","about":"Display hospital accreditation quality standards checklist","args":[],"status":"static","needs":""}],"gui":{"buttons":["Filter Lab Tests","GST Tax Summary","Accreditation","Clear","Evaluate Conflicts"],"groups":["Clinical Department & Prescription Regimen Controls"],"checks":[],"labels":["Department:","Prescription:","Master Diagnostic Laboratory Test Catalog & Reference Ranges:","Adverse Drug-Drug Conflict Matrix & Clinical Safety Warnings:","Clinical Activity Stream:"],"columns":["#","Code","Investigation Name","Department","Sample Type","Biological Reference Range","Severity","Drug A","Drug B","Clinical Consequence / Risk","Clinical Recommendation"],"status":["Ready | Diagnostic Panels: 11 | Hospital Status: NABH Compliant | Monthly GST Tax: INR 342,480"],"combos":[]}},{"name":"purge","commands":[{"name":"status","about":"Inspect debloater status, managed services, and privacy policies","args":[],"status":"works","needs":""},{"name":"profile","about":"Apply privacy hardening profile (basic, balanced, strict)","args":[{"flag":"--level","short":"-l","type":"String,","required":true,"switch":false}],"status":"elevation","needs":"elevation"},{"name":"services","about":"Disable all background telemetry and diagnostic tracking services","args":[],"status":"elevation","needs":"elevation"},{"name":"packages","about":"Remove sponsored consumer AppX packages and bloatware","args":[{"flag":"--filter","short":"-f","type":"String,","required":false,"switch":false}],"status":"elevation","needs":"Remove-AppxPackage`"}],"gui":{"buttons":["Apply Profile","Disable Telemetry","Decouple Xbox","Purge AppX","Audit"],"groups":["Privacy Profiles & Package Selection","Real-Time Policy Hardening Flags"],"checks":["AllowTelemetry = 0","Disable Consumer Features","Disable Advertising ID","Enable Long Paths"],"labels":["Privacy Profile:","AppX Packages:","System Privacy Policies & Decoupled Background Services:","Audit Telemetry & System Modification Stream:"],"columns":["#","Policy / Service Identifier","Category","Current State","Registry Target / SCM Status"],"status":["Ready | Privacy Profile: Strict | 8 system services evaluated"],"combos":[]}},{"name":"servant","commands":[{"name":"status","about":"Check component store health and pending operations","args":[],"status":"elevation","needs":"elevation"},{"name":"sfc","about":"Execute System File Checker (SFC) verification scan","args":[],"status":"elevation","needs":"elevation"},{"name":"restore","about":"Execute DISM RestoreHealth against Windows component store","args":[],"status":"elevation","needs":"elevation, internet for source files"},{"name":"appx","about":"Sideload / provision an AppX or MSIX package","args":[{"flag":"--package","short":"-p","type":"String,","required":true,"switch":false}],"status":"elevation","needs":"elevation"},{"name":"drivers","about":"Export all installed third-party drivers to directory","args":[{"flag":"--out","short":"-o","type":"String,","required":true,"switch":false}],"status":"elevation","needs":"elevation"},{"name":"cleanup","about":"Clean up WinSxS supersedence and reset base","args":[],"status":"elevation","needs":"elevation"}],"gui":{"buttons":["Scan Health (DISM)","Restore Health (DISM)","SFC Integrity Repair","Clean WinSxS Store","Browse...","Sideload AppX","Browse Folder...","Export Drivers"],"groups":["Component Store Servicing & Integrity Operations","Modern AppX / MSIX Package Sideloading (Supports Drag & Drop)","Device Driver Backup & Migration"],"checks":["Use Windows Update Online Source","Auto-Verify Protected System Files","Reset Base Component Cleanup"],"labels":["AppX Package:","Export Folder:","DISM & SFC System Servicing Stream:"],"columns":[],"status":["Ready | Component Store State: Healthy | Sideload packages or backup third-party drivers"],"combos":[]}},{"name":"sonar","commands":[{"name":"scan","about":"Scan IPv4 subnet range for active online hosts","args":[{"flag":"--subnet","short":"-s","type":"String,","required":true,"switch":false}],"status":"partial","needs":""},{"name":"probe","about":"Probe specific host for open TCP listening ports","args":[{"flag":"--host","short":"-h","type":"String,","required":true,"switch":false}],"status":"works","needs":""}],"gui":{"buttons":["Detect Local IP","Scan Subnet","Probe Ports"],"groups":["Subnet Discovery & Targeted Host Parameters"],"checks":["Online Only"],"labels":["Subnet CIDR:","Timeout:","Target Host:","Ports:","Discovered Network Endpoints & Responsive Host Catalog:","Diagnostic Telemetry & Network Probe Stream:"],"columns":["#","IP Address","Identified Hostname","Status","Latency","Open Listening Ports"],"status":["Ready | Click 'Scan Subnet' to sweep LAN or 'Probe Ports' on a selected IP"],"combos":[]}},{"name":"swift","commands":[{"name":"copy","about":"High-speed parallel file copy with optional cryptographic verification","args":[{"flag":"--src","short":"-s","type":"String,","required":true,"switch":false},{"flag":"--dst","short":"-d","type":"String,","required":true,"switch":false},{"flag":"--verify","short":"-v","type":"bool,","required":false,"switch":false}],"status":"partial","needs":""},{"name":"sync","about":"Synchronize directory trees (modes: diff, sync, update)","args":[{"flag":"--src","short":"-s","type":"String,","required":true,"switch":false},{"flag":"--dst","short":"-d","type":"String,","required":true,"switch":false},{"flag":"--mode","short":"-m","type":"String,","required":true,"switch":false}],"status":"partial","needs":""},{"name":"hash","about":"Calculate cryptographic checksum of a file","args":[{"flag":"--path","short":"-p","type":"String,","required":true,"switch":false},{"flag":"--algo","short":"-a","type":"String,","required":true,"switch":false}],"status":"partial","needs":""}],"gui":{"buttons":["File...","Folder...","Browse Target...","Copy"],"groups":["Transfer Source & Target Endpoints (Supports Drag & Drop)","Performance Parameters & Integrity Options"],"checks":["Cryptographic Checksum Verification (SHA-256)","Skip Identical Files (Size Match)"],"labels":["Source Path:","Target Folder:","Buffer:","Active Transfer Sessions & Completed Item Manifest:","Throughput Telemetry & Transfer Stream:"],"columns":["#","Source Item / Directory","Operation Mode","Cryptographic Checksum","State"],"status":["Ready | Drag and drop files/folders or click 'File...' to start high-speed copy"],"combos":[]}},{"name":"titan","commands":[{"name":"status","about":"Inspect current customization report, timer resolution, and tweak status","args":[],"status":"works","needs":""},{"name":"godmode","about":"Generate GodMode master control panel folder","args":[{"flag":"--path","short":"-p","type":"String,","required":false,"switch":false}],"status":"works","needs":""},{"name":"tweak","about":"Apply or revert a specific system tweak","args":[{"flag":"--id","short":"-i","type":"String,","required":true,"switch":false},{"flag":"--enable","short":"-e","type":"bool,","required":false,"switch":false}],"status":"elevation","needs":"elevation (HKLM tweaks)"},{"name":"power","about":"Set active power plan (balanced, high-performance, ultimate)","args":[{"flag":"--plan","short":"-p","type":"String,","required":true,"switch":false}],"status":"elevation","needs":"elevation"},{"name":"timer","about":"Set kernel multimedia timer resolution (0.5ms high-precision vs 15.6ms default)","args":[{"flag":"--high-precision","short":"-h","type":"bool,","required":false,"switch":false}],"status":"works","needs":""},{"name":"trim-ram","about":"Purge inactive process working sets and optimize file cache","args":[],"status":"works","needs":""}],"gui":{"buttons":["Apply Scheme","Toggle 0.5ms Timer","Trim Working Sets","Refresh","Browse Folder...","Create GodMode"],"groups":["Windows Power Scheme & Precision Clock Tuning","Master Control Panel (GodMode) Creation & Target Location"],"checks":[],"labels":["Power Scheme:","Target Folder:","Kernel, Scheduling, Network Latency & Explorer Tweaks:","Optimization Stream & Kernel Adjustment Log:"],"columns":["#","Optimization Tweak Name","Category","Status","Registry Target Key / Value"],"status":["Ready | Power Scheme: Ultimate Performance | Multimedia Timer: 0.500 ms"],"combos":[]}},{"name":"trim","commands":[{"name":"status","about":"Display real-time RAM, working set, and standby telemetry","args":[],"status":"partial","needs":""},{"name":"working-set","about":"Trim working set across running desktop processes","args":[],"status":"works","needs":""},{"name":"standby","about":"Flush Windows standby memory list back to free memory","args":[],"status":"refuses","needs":"`NtSetSystemInformation`"},{"name":"cache","about":"Purge system file cache and modified page lists","args":[],"status":"refuses","needs":"`NtSetSystemInformation`"}],"gui":{"buttons":["Refresh Telemetry","Trim Working Sets","Purge Standby List","Flush File Cache","Apply Profile"],"groups":["Real-Time Physical Memory Metrics & Telemetry","Selective Optimization Scope & Automation Profiles"],"checks":["Trim Desktop User Working Sets","Flush Standby Page List","Flush File Cache"],"labels":["Memory Reclaim Stream & Kernel Telemetry Log:"],"columns":[],"status":[],"combos":[]}},{"name":"unveil","commands":[{"name":"detect","about":"Inspect and identify archive or installer format","args":[{"flag":"--path","short":"-p","type":"String,","required":true,"switch":false}],"status":"works","needs":""},{"name":"list","about":"List contents of archive without extracting","args":[{"flag":"--path","short":"-p","type":"String,","required":true,"switch":false}],"status":"partial","needs":"`tar.exe` (Windows 10 1803+)"},{"name":"extract","about":"Extract archive or installer with Zip-Slip path sanitization","args":[{"flag":"--path","short":"-p","type":"String,","required":true,"switch":false},{"flag":"--out","short":"-o","type":"String,","required":true,"switch":false}],"status":"partial","needs":"`tar.exe`"}],"gui":{"buttons":["Browse...","Browse Folder...","Detect Format","Extract All"],"groups":["Archive / Installer Selection (Supports Drag & Drop)","Security Options & Extraction Flags"],"checks":["Sanitize Zip-Slip Path Traversal (Security)","Overwrite Existing Files Without Prompt"],"labels":["Archive File:","Extract To:","Archive Central Directory & Package Manifest:","Activity Stream & Extraction Log:"],"columns":["#","File / Entry Path","Uncompressed Size","Compressed Size","Entry Type"],"status":["Ready | Drag and drop any archive (.zip, .7z, .rar, .cab, .msi, .exe) to inspect"],"combos":[]}},{"name":"uproot","commands":[{"name":"list","about":"List installed Win32 software and UWP provisioned applications","args":[],"status":"works","needs":""},{"name":"scan","about":"Scan filesystem and registry for leftover residues","args":[{"flag":"--name","short":"-n","type":"String,","required":true,"switch":false}],"status":"partial","needs":""},{"name":"purge","about":"Purge leftover residue files and registry entries","args":[{"flag":"--name","short":"-n","type":"String,","required":true,"switch":false}],"status":"refuses","needs":"verified sweep, elevation"}],"gui":{"buttons":["Refresh","Deep Scan","Purge"],"groups":["Application Filter & Target Selection","Residue Search Scope & Cleanup Flags"],"checks":["Scan AppData (%APPDATA% / %LOCALAPPDATA%)","Scan Registry (HKLM / HKCU)","ProgramData"],"labels":["Search App:","Selected Target:","Installed Software Inventory (Click an item to select):","Residue Diagnostic & Purge Telemetry Stream:"],"columns":["#","Application Name","Publisher","Version","Size","Package Type"],"status":["Loading application catalog from Windows registry..."],"combos":[]}},{"name":"vanish","commands":[{"name":"status","about":"Inspect system hardware specs, loaded databases, and detected entries","args":[],"status":"works","needs":""},{"name":"analyze","about":"Non-destructive analysis of reclaimable junk files and registry items","args":[{"flag":"--category","short":"-c","type":"String,","required":false,"switch":false},{"flag":"--db","short":"-d","type":"String,","required":false,"switch":false}],"status":"works","needs":"`databases/` populated"},{"name":"clean","about":"Purge and reclaim disk space from detected junk files","args":[{"flag":"--category","short":"-c","type":"String,","required":false,"switch":false},{"flag":"--shutdown","short":"","type":"bool,","required":false,"switch":false},{"flag":"--db","short":"-d","type":"String,","required":false,"switch":false}],"status":"elevation","needs":"`databases/`, elevation for machine paths"},{"name":"cookies","about":"Manage browser cookies and whitelist","args":[{"flag":"--keep","short":"","type":"String,","required":false,"switch":false},{"flag":"--purge","short":"","type":"bool,","required":false,"switch":false}],"status":"partial","needs":""},{"name":"custom","about":"List custom INI rules and Claude Code configurations","args":[],"status":"works","needs":""},{"name":"history","about":"Display cleaning history and total storage reclaimed","args":[],"status":"works","needs":""}],"gui":{"buttons":["Analyze (Scan)","Clean (Purge)","Cookies...","Rules..."],"groups":["Cleaning Profile & Target Category Scope","CleanGuard Protection & Database Options"],"checks":["Winapp2.ini Rules","Deep Scan Cache","Preserve Login Cookies","CleanGuard Active"],"labels":["Category Scope:","Detected Cleaner Rules & Reclaimable Junk Inventory:","Storage Diagnostic & Cleaning Telemetry Stream:"],"columns":["#","Category","Rule Identifier / Clean Title","Files Found","Reclaimable Size","CleanGuard Status"],"status":[],"combos":[]}}],"medix":{"labs":[{"code":"BIO-01","name":"Serum Bilirubin (Total & Direct)","department":"Biochemistry","sample_type":"Serum / Clot Blood","standard_range":"0.2 - 1.2","unit":"mg/dL"},{"code":"BIO-02","name":"SGPT / ALT","department":"Biochemistry","sample_type":"Serum / Clot Blood","standard_range":"7 - 56","unit":"U/L"},{"code":"BIO-03","name":"Serum Creatinine","department":"Biochemistry","sample_type":"Serum / Clot Blood","standard_range":"0.6 - 1.2","unit":"mg/dL"},{"code":"BIO-04","name":"HbA1c Glycated Hemoglobin","department":"Biochemistry","sample_type":"Whole Blood EDTA","standard_range":"4.0 - 5.6","unit":"%"},{"code":"HEM-01","name":"Hemoglobin (Hb)","department":"Hematology","sample_type":"Whole Blood EDTA","standard_range":"13.5 - 17.5","unit":"g/dL"},{"code":"HEM-02","name":"Total Leukocyte Count (TLC)","department":"Hematology","sample_type":"Whole Blood EDTA","standard_range":"4,000 - 11,000","unit":"/cumm"},{"code":"HEM-03","name":"Platelet Count","department":"Hematology","sample_type":"Whole Blood EDTA","standard_range":"150,000 - 450,000","unit":"/cumm"},{"code":"BAC-01","name":"Urine Routine & Microscopic","department":"Bacteriology","sample_type":"Clean Catch Urine","standard_range":"Pus cells: 0-5","unit":"/HPF"},{"code":"BAC-02","name":"Urine Culture & Sensitivity","department":"Bacteriology","sample_type":"Midstream Sterile Urine","standard_range":"< 10^5 CFU/mL","unit":"CFU/mL"},{"code":"BAC-03","name":"Sputum for Acid Fast Bacilli (AFB)","department":"Bacteriology","sample_type":"Early Morning Sputum","standard_range":"Negative","unit":"visual"},{"code":"END-01","name":"Thyroid Stimulating Hormone (TSH)","department":"Endocrinology","sample_type":"Serum / Clot Blood","standard_range":"0.4 - 4.0","unit":"uIU/mL"}],"conflicts":[{"drug_a":"Warfarin","drug_b":"Aspirin","severity":"HIGH","clinical_effect":"Significantly elevates major gastrointestinal bleeding and hemorrhage risk","recommendation":"Avoid concomitant use or monitor INR frequently with gastric protection"},{"drug_a":"ACE Inhibitor (Enalapril)","drug_b":"Potassium Supplement","severity":"SEVERE","clinical_effect":"Severe hyperkalemia leading to cardiac dysrhythmias and arrest","recommendation":"Monitor serum electrolytes; discontinue supplemental potassium"},{"drug_a":"Ciprofloxacin","drug_b":"Antacid (Magnesium/Aluminum)","severity":"MODERATE","clinical_effect":"Chelation reduces fluoroquinolone oral absorption by >85%","recommendation":"Administer ciprofloxacin at least 2 hours before or 6 hours after antacids"}],"accreditation":[{"chapter":"A - Access & Assessment","standard_code":"AAC.1","description":"Services provided are clearly displayed in OPD/IPD","department":"Reception / OPD","compliant":true},{"chapter":"B - Care of Patients","standard_code":"COP.2","description":"Standard clinical care protocols documented and followed","department":"Clinical / Nursing","compliant":true},{"chapter":"C - Management of Medication","standard_code":"MOM.3","description":"High risk drug storage and reconciliation registered","department":"Pharmacy","compliant":true},{"chapter":"D - Patient Rights & Education","standard_code":"PRE.1","description":"Informed consent obtained prior to procedures","department":"Clinical","compliant":true},{"chapter":"E - Hospital Infection Control","standard_code":"HIC.2","description":"Biomedical waste segregation per statutory rules","department":"Housekeeping","compliant":true}],"gst":[{"return_type":"GSTR-1 & GSTR-3B Monthly Return","hsn_code":"3004","description":"Medicaments consisting of mixed or unmixed products for therapeutic use","taxable_value":2854000.0,"cgst_rate":6.0,"sgst_rate":6.0,"igst_rate":0.0,"total_tax":342480.0},{"return_type":"GSTR-1 & GSTR-3B Monthly Return","hsn_code":"3004","description":"Medicaments consisting of mixed or unmixed products for therapeutic use","taxable_value":2854000.0,"cgst_rate":6.0,"sgst_rate":6.0,"igst_rate":0.0,"total_tax":342480.0}]}}
+</script>
+
+<script>
+(function(){
+  var DATA = JSON.parse(document.getElementById('demo-data').textContent);
+  var TOOLS = DATA.tools, MEDIX = DATA.medix;
+  var rail = document.getElementById('rail'), pane = document.getElementById('pane');
+  var current = TOOLS[0], mode = 'term';
+
+  function el(tag, cls, html){ var d=document.createElement(tag); if(cls)d.className=cls; if(html!=null)d.innerHTML=html; return d; }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
+  function pad(s,n){ s=String(s); return s + ' '.repeat(Math.max(0,n-s.length)); }
+  function toolByName(n){ for(var i=0;i<TOOLS.length;i++) if(TOOLS[i].name===n) return TOOLS[i]; return null; }
+  function statusLabel(s){ return {works:'works',elevation:'needs admin',partial:'partial',static:'static',refuses:'refuses'}[s]||s; }
+
+  /* ---------- rail ---------- */
+  TOOLS.forEach(function(t){
+    var b = el('button','ritem','<span>'+t.commands.length+'</span>'+esc(t.name));
+    b.dataset.tool = t.name;
+    b.onclick = function(){ current = t; render(); };
+    rail.appendChild(b);
+  });
+
+  /* ---------- tabs ---------- */
+  document.getElementById('tabs').onclick = function(e){
+    var t = e.target.closest('.tab'); if(!t) return;
+    mode = t.dataset.mode;
+    [].forEach.call(this.children, function(c){ c.classList.toggle('on', c===t); });
+    render();
+  };
+
+  /* ---------- terminal ---------- */
+  function helpText(tool){
+    var lines = [];
+    lines.push('<span class="h">'+esc(tool.name)+'</span>  <span class="dim">'+tool.commands.length+' commands · Windows x64 · trestle 1.0.0</span>');
+    lines.push('');
+    lines.push('<span class="dim">Usage:</span> '+esc(tool.name)+' [OPTIONS] [COMMAND]');
+    lines.push('');
+    lines.push('<span class="dim">Commands:</span>');
+    tool.commands.forEach(function(c){
+      lines.push('  ' + pad(c.name, 14) + esc(c.about));
+    });
+    lines.push('');
+    lines.push('<span class="dim">Options:</span>');
+    lines.push('  --json          Output in structured JSON');
+    lines.push('  -h, --help      Print help');
+    lines.push('  -V, --version   Print version');
+    return lines.join('\n');
+  }
+
+  function medixOutput(cmd){
+    var rows;
+    if (cmd === 'lab') {
+      rows = ['<span class="h">Code    Investigation                              Department     Range              Unit</span>',
+              '<span class="dim">' + '─'.repeat(96) + '</span>'];
+      MEDIX.labs.forEach(function(l){
+        rows.push(pad(l.code,8) + pad(l.name,43) + pad(l.department,15) + pad(l.standard_range,19) + (l.unit||''));
+      });
+      rows.push('');
+      rows.push('<span class="dim">' + MEDIX.labs.length + ' investigations across ' +
+                Object.keys(MEDIX.labs.reduce(function(a,l){a[l.department]=1;return a},{})).length + ' departments.</span>');
+      return rows.join('\n');
+    }
+    if (cmd === 'conflict') {
+      rows = ['<span class="h">Drug A                  Drug B                     Severity</span>',
+              '<span class="dim">' + '─'.repeat(72) + '</span>'];
+      MEDIX.conflicts.forEach(function(c){
+        rows.push(pad(c.drug_a,24) + pad(c.drug_b,27) + c.severity);
+        rows.push('  <span class="dim">effect:</span> ' + esc(c.clinical_effect));
+        rows.push('  <span class="dim">action:</span> ' + esc(c.recommendation));
+      });
+      rows.push('');
+      rows.push('<span class="warn">This table has no cited source. It is not clinical guidance — see DISCLAIMER.md.</span>');
+      return rows.join('\n');
+    }
+    if (cmd === 'gst') {
+      rows = [];
+      MEDIX.gst.forEach(function(g){
+        rows.push('<span class="h">' + esc(g.return_type) + '</span>');
+        rows.push('  HSN ' + esc(g.hsn_code) + ' — ' + esc(g.description));
+        rows.push('  taxable value  INR ' + Number(g.taxable_value).toLocaleString('en-IN'));
+        rows.push('  CGST ' + g.cgst_rate + '%   SGST ' + g.sgst_rate + '%   IGST ' + g.igst_rate + '%');
+        rows.push('  total tax      INR ' + Number(g.total_tax).toLocaleString('en-IN'));
+        rows.push('');
+      });
+      return rows.join('\n');
+    }
+    if (cmd === 'audit') {
+      rows = ['<span class="h">Standard   Chapter                                  Department           Status</span>',
+              '<span class="dim">' + '─'.repeat(92) + '</span>'];
+      MEDIX.accreditation.forEach(function(a){
+        rows.push(pad(a.standard_code,11) + pad(a.chapter,41) + pad(a.department,21) +
+                  (a.compliant ? '<span class="ok">compliant</span>' : '<span class="bad">gap</span>'));
+      });
+      return rows.join('\n');
+    }
+    /* status */
+    return ['<span class="h">medix — clinical reference</span>',
+            '  investigations  ' + MEDIX.labs.length,
+            '  conflict rules  ' + MEDIX.conflicts.length,
+            '  standards       ' + MEDIX.accreditation.length,
+            '  gst returns     ' + MEDIX.gst.length,
+            '',
+            '<span class="dim">Static tables. No database, no patient records, no persistence.</span>'].join('\n');
+  }
+
+  function whyNot(tool, cmd){
+    if (cmd.status === 'works')
+      return 'This command reads or changes the machine it runs on. There is no Windows session behind this page, so there is nothing real to read and no safe place to write.';
+    if (cmd.status === 'elevation')
+      return 'It drives a Windows tool that needs an administrator prompt' + (cmd.needs ? ' (' + esc(cmd.needs) + ')' : '') + '. This page has neither the tool nor the privilege.';
+    if (cmd.status === 'partial')
+      return 'It runs on Windows, but part of what its help text promises is not implemented. docs/AUDIT.md records which part.';
+    if (cmd.status === 'refuses')
+      return 'It returns an error: the work is not implemented. Before 1.0.0 this command returned a success message instead — see docs/AUDIT.md.';
+    return 'Not runnable here.';
+  }
+
+  function run(line){
+    var parts = line.trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return;
+    var out = document.getElementById('tout');
+    var prompt = '<span class="p">PS C:\\trestle&gt;</span> ' + esc(line) + '\n\n';
+
+    if (parts[0] === 'help') {
+      out.innerHTML += prompt + 'Tools: ' + TOOLS.map(function(t){return t.name}).join(', ') + '\n' +
+        '<span class="dim">Type a tool name for its help, or &lt;tool&gt; &lt;command&gt;.</span>\n\n';
+      out.scrollTop = out.scrollHeight; return;
+    }
+    var tool = toolByName(parts[0]);
+    if (!tool) {
+      out.innerHTML += prompt + '<span class="bad">\'' + esc(parts[0]) + '\' is not one of the twelve tools.</span>\n\n';
+      out.scrollTop = out.scrollHeight; return;
+    }
+    current = tool;
+    var cmdName = parts[1];
+    if (!cmdName || cmdName === '--help' || cmdName === '-h') {
+      out.innerHTML += prompt + helpText(tool) + '\n\n';
+      out.scrollTop = out.scrollHeight; render(); return;
+    }
+    var cmd = null;
+    tool.commands.forEach(function(c){ if (c.name === cmdName) cmd = c; });
+    if (!cmd) {
+      out.innerHTML += prompt + '<span class="bad">error: unrecognized subcommand \'' + esc(cmdName) + '\'</span>\n\n' + helpText(tool) + '\n\n';
+      out.scrollTop = out.scrollHeight; return;
+    }
+
+    var head = '<span class="h">' + esc(tool.name) + ' ' + esc(cmd.name) + '</span>  ' +
+               '<span class="dim">[' + statusLabel(cmd.status) + ']</span>\n';
+    if (tool.name === 'medix') {
+      out.innerHTML += prompt + head + '\n' + medixOutput(cmd.name) + '\n\n';
+    } else {
+      out.innerHTML += prompt + head + '\n' +
+        '<span class="warn">not executed — ' + whyNot(tool, cmd) + '</span>\n' +
+        '<span class="dim">what it does: ' + esc(cmd.about) + '</span>\n\n';
+    }
+    out.scrollTop = out.scrollHeight;
+    render();
+  }
+
+  function renderTerm(){
+    pane.innerHTML = '';
+    var h = el('div','pane__h');
+    h.innerHTML = '<h1>' + esc(current.name) + '</h1><span class="sub">' +
+      current.commands.length + ' commands · ' +
+      current.commands.filter(function(c){return c.status==='works'}).length + ' work without admin</span>';
+    pane.appendChild(h);
+    pane.appendChild(el('p','pane__note',
+      'The prompt below accepts the real command grammar. <code>' + esc(current.name) +
+      ' --help</code> prints the help this tool would print; <code>medix</code> prints its real tables. ' +
+      'Anything that would touch a machine is refused by name, with the reason.'));
+
+    var term = el('div','term');
+    term.appendChild(el('div','term__h','<span>'+esc(current.name)+' — Windows PowerShell</span><span>preview · no process</span>'));
+    var out = el('div','term__out'); out.id = 'tout';
+    out.innerHTML = '<span class="dim">trestle preview. Type <span class="p">help</span>, or a tool name. ' +
+      'Nothing here runs on your machine.</span>\n\n';
+    term.appendChild(out);
+    var inp = el('div','term__in','<span>PS C:\\trestle&gt;</span>');
+    var input = document.createElement('input');
+    input.placeholder = current.name + ' ' + (current.commands[0] ? current.commands[0].name : '') + '  ·  ' + current.name + ' --help';
+    input.autocomplete = 'off';
+    input.onkeydown = function(e){ if (e.key === 'Enter') { run(input.value); input.value=''; } };
+    inp.appendChild(input);
+    term.appendChild(inp);
+    pane.appendChild(term);
+
+    var chips = el('div','chips');
+    var examples = [current.name + ' --help'];
+    current.commands.forEach(function(c){
+      var s = current.name + ' ' + c.name;
+      c.args.forEach(function(a){ if (a.required) s += ' ' + a.flag + ' …'; });
+      examples.push(s);
+    });
+    examples.slice(0,7).forEach(function(x){
+      var b = el('button','chip', esc(x));
+      b.onclick = function(){ run(x.replace(/ …/g,'')); };
+      chips.appendChild(b);
+    });
+    pane.appendChild(chips);
+    input.focus();
+  }
+
+  /* ---------- interface mock ---------- */
+  function renderGui(){
+    pane.innerHTML = '';
+    var g = current.gui;
+    var h = el('div','pane__h');
+    h.innerHTML = '<h1>' + esc(current.name) + '-gui</h1><span class="sub">native Win32 · ' +
+      (g.columns.length||0) + ' list columns · ' + (g.buttons.length||0) + ' buttons</span>';
+    pane.appendChild(h);
+    pane.appendChild(el('p','pane__note',
+      'Window anatomy read from <code>' + esc(current.name) + '/src/gui.rs</code>: the real group-box titles, ' +
+      'button captions, checkbox labels, list-view columns and status-bar text. ' +
+      (current.name === 'medix'
+        ? 'The rows below are the real static table medix ships.'
+        : 'Rows are not shown — they come from the live machine, and inventing them is the exact failure this project exists to fix.')));
+
+    var win = el('div','win');
+    win.appendChild(el('div','win__t','<b>' + esc(current.name) + ' — trestle</b><span class="mono" style="font-size:10px;color:var(--dim2)">Windows 11 · x64</span><div class="dots"><span>—</span><span>□</span><span>✕</span></div>'));
+    win.appendChild(el('div','win__m','<span>File</span><span>Edit</span><span>View</span><span>Tools</span><span>Help</span>'));
+
+    var body = el('div','win__b');
+
+    /* group boxes with their real titles */
+    var groups = g.groups.length ? g.groups : ['Controls'];
+    groups.forEach(function(title, gi){
+      var labels = g.labels.slice(gi*2, gi*2+2);
+      // A group box with nothing in it reads as a rendering bug. Skip it.
+      if (!labels.length) return;
+      var grp = el('div','grp');
+      grp.appendChild(el('div','grp__t', esc(title)));
+      labels.forEach(function(l){
+        var row = el('div','row');
+        row.appendChild(el('span','lbl', esc(l)));
+        row.appendChild(el('span','field', ''));
+        grp.appendChild(row);
+      });
+      body.appendChild(grp);
+    });
+
+    /* checkboxes */
+    if (g.checks.length) {
+      var cg = el('div','grp');
+      cg.appendChild(el('div','grp__t','Flags'));
+      var crow = el('div','row');
+      g.checks.forEach(function(c){
+        crow.appendChild(el('span','chk','<i>✓</i>' + esc(c)));
+      });
+      cg.appendChild(crow);
+      body.appendChild(cg);
+    }
+
+    /* buttons */
+    if (g.buttons.length) {
+      var br = el('div','row');
+      br.style.marginBottom = '11px';
+      g.buttons.forEach(function(b){ br.appendChild(el('button','btn', esc(b))); });
+      body.appendChild(br);
+    }
+
+    /* list view with real columns */
+    if (g.columns.length) {
+      var lv = el('div','lv');
+      var tbl = el('table');
+      tbl.innerHTML = '<thead><tr>' + g.columns.map(function(c){ return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead>';
+      var tb = el('tbody');
+      if (current.name === 'medix' && MEDIX.labs.length) {
+        MEDIX.labs.forEach(function(l,i){
+          tb.innerHTML += '<tr><td>' + (i+1) + '</td><td>' + esc(l.code) + '</td><td>' + esc(l.name) +
+            '</td><td>' + esc(l.department) + '</td><td>' + esc(l.sample_type) +
+            '</td><td>' + esc(l.standard_range) + ' ' + esc(l.unit) + '</td>' +
+            '<td>' + esc((MEDIX.conflicts[i]||{}).severity||'') + '</td>' +
+            '<td>' + esc((MEDIX.conflicts[i]||{}).drug_a||'') + '</td>' +
+            '<td>' + esc((MEDIX.conflicts[i]||{}).drug_b||'') + '</td>' +
+            '<td>' + esc((MEDIX.conflicts[i]||{}).clinical_effect||'') + '</td>' +
+            '<td>' + esc((MEDIX.conflicts[i]||{}).recommendation||'') + '</td></tr>';
+        });
+      } else {
+        tb.innerHTML = '<tr><td class="empty" colspan="' + g.columns.length +
+          '">No rows in the preview — this list is filled from the live machine at run time.</td></tr>';
+      }
+      tbl.appendChild(tb);
+      lv.appendChild(tbl);
+      body.appendChild(lv);
+    }
+
+    /* log + status bar */
+    body.appendChild(el('div','log',
+      '[*] ' + esc(current.name) + ' ready.\r\n[*] Controls and columns rendered from ' +
+      esc(current.name) + '/src/gui.rs.\r\n[*] This preview does not execute anything.'));
+    if (g.status.length) {
+      body.appendChild(el('div','sbar','<span>' + esc(g.status[0]) + '</span><span>v1.0.0</span>'));
+    }
+
+    win.appendChild(body);
+    pane.appendChild(win);
+
+    pane.appendChild(el('p','mono-note',
+      g.columns.length + ' columns · ' + g.buttons.length + ' buttons · ' +
+      g.checks.length + ' checkboxes · ' + g.groups.length + ' group boxes — all read from source.'));
+  }
+
+  function render(){
+    [].forEach.call(rail.querySelectorAll('.ritem'), function(b){
+      b.classList.toggle('on', b.dataset.tool === current.name);
+    });
+    if (mode === 'term') renderTerm(); else renderGui();
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

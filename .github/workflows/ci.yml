@@ -1,0 +1,175 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  build-and-smoke:
+    name: build, smoke, audit
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry and build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      # The standing rule in docs/PLAN.md: a command that cannot do its work
+      # returns an error. `Err(_) => Ok(...)` is the exact shape of the twelve
+      # fabricated successes found in the 1.0.0 audit, so it fails here rather
+      # than being caught by a user. See docs/AUDIT.md C1-C12.
+      - name: Guard — no fabricated success
+        shell: pwsh
+        run: |
+          $hits = Select-String -Path (Get-ChildItem -Recurse -Filter *.rs -Path .).FullName `
+                    -Pattern 'Err\(_\)\s*=>\s*Ok\(' -SimpleMatch:$false
+          if ($hits) {
+            $hits | ForEach-Object { Write-Host "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }
+            Write-Error "A failure branch returns success. See docs/AUDIT.md — this is how twelve commands lied about their work."
+            exit 1
+          }
+          Write-Host "OK: no Err(_) => Ok(...) in the workspace."
+
+      - name: Guard — code and documentation agree
+        shell: pwsh
+        run: python scripts/audit_claims.py
+
+      # The landing page and the demo are generated from the matrix and the
+      # source. If either is stale, the site is advertising something the code
+      # no longer does. Regenerate with the script named in the error.
+      - name: Guard — site and demo are current
+        shell: pwsh
+        run: |
+          python scripts/build_site.py --check
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python scripts/build_demo.py --check
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Test
+        run: cargo test --workspace --verbose
+
+      - name: Build
+        run: cargo build --workspace --release --verbose
+
+      # 12 tools x 2 binaries. The GUI ones are windows_subsystem="windows"
+      # and never print to a console, so they are checked for existence only —
+      # running one with --help would open a window and hang the runner.
+      - name: Verify all 24 binaries exist
+        shell: pwsh
+        run: |
+          $tools = @("frame","ignite","medix","purge","servant","sonar",
+                       "swift","titan","trim","unveil","uproot","vanish")
+          $missing = @()
+          foreach ($s in $tools) {
+            foreach ($n in @("$s.exe", "$s-gui.exe")) {
+              if (-not (Test-Path "target\release\$n")) { $missing += $n }
+            }
+          }
+          if ($missing) {
+            Write-Error "Missing binaries: $($missing -join ', ')"
+            exit 1
+          }
+          Write-Host "OK: 24 binaries built."
+
+      - name: Every CLI binary answers --help
+        shell: pwsh
+        run: |
+          $failed = @()
+          Get-ChildItem target\release\*.exe | Where-Object { $_.Name -notlike "*-gui.exe" } | ForEach-Object {
+            & $_.FullName --help | Out-Null
+            if ($LASTEXITCODE -ne 0) { $failed += $_.Name }
+          }
+          if ($failed) { Write-Error "--help failed for: $($failed -join ', ')"; exit 1 }
+          Write-Host "OK: 12 CLI binaries render --help."
+
+      # Read-only commands only: no elevation, no network, no deletion. A
+      # command that panics fails the job; one that exits non-zero is recorded,
+      # because a read-only command failing is a finding, not a build error yet.
+      - name: Smoke — read-only commands
+        shell: pwsh
+        run: |
+          $cases = @(
+            @{ exe = "frame";   args = "list" },
+            @{ exe = "purge";   args = "status" },
+            @{ exe = "titan";   args = "status" },
+            @{ exe = "trim";    args = "status" },
+            @{ exe = "vanish";  args = "status" },
+            @{ exe = "uproot";  args = "list" },
+            @{ exe = "medix";   args = "status" },
+            @{ exe = "medix";   args = "lab" },
+            @{ exe = "medix";   args = "gst" },
+            @{ exe = "medix";   args = "audit" },
+            @{ exe = "purge";   args = "status --json" }
+          )
+          $rows = @("| Command | Exit | Seconds | Notes |", "|---|---|---|---|")
+          $panicked = @()
+          foreach ($c in $cases) {
+            $exe   = "target\release\$($c.exe).exe"
+            $label = "$($c.exe) $($c.args)"
+            $out   = Join-Path $env:TEMP "smoke-out.txt"
+            $err   = Join-Path $env:TEMP "smoke-err.txt"
+            $sw    = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process -FilePath $exe -ArgumentList $c.args -NoNewWindow -PassThru `
+                   -RedirectStandardOutput $out -RedirectStandardError $err
+            $finished = $p.WaitForExit(120000)
+            $sw.Stop()
+            if (-not $finished) {
+              try { $p.Kill() } catch {}
+              $rows += "| ``$label`` | timeout | $([math]::Round($sw.Elapsed.TotalSeconds,1)) | killed after 120s |"
+              continue
+            }
+            $stderr = if (Test-Path $err) { Get-Content $err -Raw } else { "" }
+            $note = ""
+            if ($stderr -match "panicked at") {
+              $panicked += $label
+              $note = "PANIC: " + (($stderr -split "`n")[0])
+            } elseif ($p.ExitCode -ne 0) {
+              $note = (($stderr -split "`n") | Where-Object { $_.Trim() } | Select-Object -First 1)
+            }
+            $rows += "| ``$label`` | $($p.ExitCode) | $([math]::Round($sw.Elapsed.TotalSeconds,1)) | $note |"
+          }
+          $report = @(
+            "# Smoke report", "",
+            "- commit: ``$env:GITHUB_SHA``",
+            "- runner: ``$env:RUNNER_OS``",
+            "- generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') UTC",
+            "",
+            "Read-only commands only. Exit codes are recorded, not gated — a",
+            "read-only command that fails is a finding for docs/AUDIT.md.",
+            "",
+            "Compare every row against docs/CAPABILITY-MATRIX.md.",
+            ""
+          ) + $rows
+          $report -join "`n" | Set-Content smoke-report.md -Encoding utf8
+          Get-Content smoke-report.md
+          if ($panicked) {
+            Write-Error "Panicked: $($panicked -join ', ')"
+            exit 1
+          }
+
+      - name: Upload smoke report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-report
+          path: smoke-report.md
+          if-no-files-found: warn

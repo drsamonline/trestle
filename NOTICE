@@ -1,0 +1,86 @@
+# NOTICE
+
+trestle — twelve Windows system-maintenance tools.
+Copyright © 2026 Dr Sohil Momin. All rights reserved.
+
+The source in this repository is licensed under the PolyForm Noncommercial
+License 1.0.0. See `LICENSE`.
+
+## Third-party data not included in this repository
+
+### Winapp2.ini
+
+`vanish` reads the community cleaner database **Winapp2.ini**.
+
+- Source: https://github.com/MoscaDotTo/Winapp2
+- Licence: **Creative Commons Attribution-ShareAlike 4.0 International
+  (CC-BY-SA-4.0)** — https://creativecommons.org/licenses/by-sa/4.0/
+- Version read during development: `260828-custom`, 4,105 entries.
+
+It is **not** committed to this repository. Two reasons:
+
+1. CC-BY-SA-4.0 requires any redistributed derivative to carry the same licence.
+   This project's code is PolyForm-Noncommercial-1.0.0, and mixing the two in one
+   distributed bundle creates a licensing conflict that is not worth creating.
+2. The database is maintained upstream and updated regularly. A copy frozen in
+   this repository would be stale within weeks.
+
+`scripts/fetch_databases.ps1` downloads it to `databases/` on demand, which is
+git-ignored. If you redistribute a build that includes the database, you must:
+
+- credit the Winapp2 project and link to https://github.com/MoscaDotTo/Winapp2
+- state that the database is licensed CC-BY-SA-4.0
+- keep the database's own header comment intact in the file
+- release your redistribution of the database under CC-BY-SA-4.0
+
+### Winapp3.ini
+
+`Winapp3.ini` is the aggressive variant of the same database (855 entries,
+version `251007`). Its header states: *"If you plan on modifying, distributing,
+and/or hosting Winapp3.ini for your own program or website, please ask first."*
+
+It is **not** committed and must **not** be bundled without asking the Winapp2
+maintainers. Fetch it for your own machine only.
+
+## Third-party software invoked at runtime, not shipped
+
+Several of the twelve tools invoke utilities that ship with Windows. Nothing from
+these is included here, and none of them is redistributable by this project:
+
+| Tool | Used by | Notes |
+|---|---|---|
+| `dism.exe` | servant | Component store servicing |
+| `sfc.exe` | servant | System File Checker |
+| `pnputil.exe` | servant | Driver export |
+| `powershell.exe` | servant, purge | AppX provisioning and removal |
+| `bcdedit.exe` | ignite | Boot configuration |
+| `powercfg.exe` | titan | Power plans |
+| `reg.exe`, `compact.exe` | titan | Tweaks and NTFS compression |
+| `sc.exe` | purge | Service control |
+| `tar.exe` | unveil | Archive listing and extraction (bsdtar, ships with Windows 10 1803+) |
+
+## Rust crates
+
+| Crate | Licence | Use |
+|---|---|---|
+| `clap` | MIT OR Apache-2.0 | Command-line parsing |
+| `serde` | MIT OR Apache-2.0 | Serialisation derives |
+| `serde_json` | MIT OR Apache-2.0 | JSON output |
+
+`Cargo.lock` records the exact versions and their transitive dependencies.
+
+## Clinical content in `medix`
+
+`medix` ships fixed reference tables — laboratory investigation names by
+department, drug-conflict rules, a GST summary and an accreditation checklist.
+They were not transcribed from a cited source and carry no attribution because
+none was recorded when they were written. **They are not clinical guidance.**
+See `DISCLAIMER.md`. Replacing them with sourced, dated content is Phase 2 work
+in `docs/PLAN.md`, and any replacement must carry its citation.
+
+## Trademarks
+
+Windows is a trademark of Microsoft Corporation. This project is not affiliated
+with, endorsed by or sponsored by Microsoft. Product names used in the cleaner
+database (browsers, applications) belong to their respective owners and appear
+there only as data identifying files on disk.

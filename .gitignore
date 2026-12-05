@@ -1,0 +1,27 @@
+# Build output
+target/
+**/target/
+*.pdb
+*.rlib
+*.d
+
+# Binaries are release assets, not source
+*.exe
+*.msi
+*.zip
+
+# Third-party cleaner databases: fetched, never committed (see NOTICE)
+databases/*.ini
+databases/*.txt
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Local scratch
+*.log
+smoke-report.md

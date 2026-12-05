@@ -1,0 +1,23 @@
+[package]
+name = "titan"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "System Customizer & Master Tweak Studio application rebuilt from clean-room specifications"
+
+[[bin]]
+name = "titan"
+path = "src/main.rs"
+
+[[bin]]
+name = "titan-gui"
+path = "src/gui.rs"
+
+[dependencies]
+clap.workspace = true
+common_ui.workspace = true
+serde.workspace = true
+serde_json.workspace = true

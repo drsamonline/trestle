@@ -1,0 +1,74 @@
+//! Pure CLI Binary for uproot
+mod core;
+
+use clap::{Parser, Subcommand};
+use core::*;
+
+#[derive(Parser, Debug)]
+#[command(name = "uproot", version = "1.0.0", about = "Modern Deep Application Uninstaller & Residue Cleaner CLI")]
+struct Cli {
+    #[command(subcommand)]
+    command: Option<Commands>,
+
+    #[arg(long, help = "Output telemetry in structured JSON")]
+    json: bool,
+}
+
+#[derive(Subcommand, Debug)]
+enum Commands {
+    #[command(about = "List installed Win32 software and UWP provisioned applications")]
+    List,
+    #[command(about = "Scan filesystem and registry for leftover residues")]
+    Scan {
+        #[arg(short, long)]
+        name: String,
+    },
+    #[command(about = "Purge leftover residue files and registry entries")]
+    Purge {
+        #[arg(short, long)]
+        name: String,
+    },
+}
+
+fn main() {
+    let args = Cli::parse();
+    let cmd = args.command.unwrap_or(Commands::List);
+
+    match cmd {
+        Commands::List => {
+            let apps = list_apps();
+            if args.json {
+                println!("{}", serde_json::to_string_pretty(&apps).unwrap());
+            } else {
+                println!("=== Installed Software Catalog ({} items) ===", apps.len());
+                for a in apps {
+                    println!("- {} [{}] (v{}, {} MB) - {}", a.name, a.publisher, a.version, a.install_size_mb, if a.is_uwp { "UWP" } else { "Win32" });
+                }
+            }
+        }
+        Commands::Scan { name } => {
+            match scan_residue(&name) {
+                Ok(rep) => {
+                    if args.json {
+                        println!("{}", serde_json::to_string_pretty(&rep).unwrap());
+                    } else {
+                        println!("=== Residue Analysis: {} ===", rep.app_name);
+                        println!("Orphaned Files & Folders:");
+                        for f in &rep.file_paths { println!("  - {}", f); }
+                        println!("\nOrphaned Registry Keys:");
+                        for k in &rep.registry_keys { println!("  - {}", k); }
+                        println!("\nTotal Waste: {} bytes", rep.total_residue_bytes);
+                    }
+                }
+                Err(e) => { eprintln!("Error: {}", e); std::process::exit(1); }
+            }
+        }
+        Commands::Purge { name } => {
+            let rep = scan_residue(&name).unwrap();
+            match purge_residue(&rep) {
+                Ok(count) => println!("[✓] Purged {} residual files and registry entries for '{}'.", count, name),
+                Err(e) => { eprintln!("Error: {}", e); std::process::exit(1); }
+            }
+        }
+    }
+}

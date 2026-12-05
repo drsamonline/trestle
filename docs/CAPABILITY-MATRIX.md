@@ -1,0 +1,141 @@
+# Capability matrix
+
+Every declared command, what it really does, and what it needs. 49 commands
+across 12 tools.
+
+Checked by `scripts/audit_claims.py`, which fails if this table and the code
+disagree.
+
+## Status words
+
+| Status | Means |
+|---|---|
+| **works** | Real implementation. No elevation, no external tool. |
+| **elevation** | Real, but runs a Windows tool or writes `HKLM`, so it needs an admin prompt. Without one it fails (and, since 1.0.0, says so). |
+| **partial** | Does real work; a declared part of it is missing, ignored or invented. |
+| **static** | Returns fixed reference data. Computes nothing. |
+| **refuses** | Not implemented. Returns an error naming what is missing. Was a fabricated success before 1.0.0. |
+
+Nothing in this table has been observed running. "works" means the code does what
+the description says when read, on the evidence recorded in `AUDIT.md`. CI and
+the first manual run on Windows are what turn that into a fact.
+
+## frame — borderless windows
+
+| Command | Claims | Does | Needs | Status |
+|---|---|---|---|---|
+| `frame.list` | List running application windows | `EnumWindows` + `IsWindowVisible`, filters to titled top-level windows | — | works |
+| `frame.borderless` | Make target window borderless fullscreen | `SetWindowLongPtrW` strips `WS_CAPTION`/`WS_THICKFRAME`, `SetWindowPos` to monitor bounds | — | works |
+| `frame.topmost` | Toggle always-on-top | `SetWindowPos(HWND_TOPMOST/HWND_NOTOPMOST)` | — | works |
+| `frame.restore` | Restore caption and borders | Re-applies the saved style bits | — | works |
+
+## purge — debloater and privacy hardening
+
+| Command | Claims | Does | Needs | Status |
+|---|---|---|---|---|
+| `purge.status` | Inspect services, policies, packages | Reads ~20 telemetry policy values from `HKLM`/`HKCU` via `RegQueryValueExW` | — | works |
+| `purge.profile` | Apply hardening profile (basic/balanced/strict) | Writes the policy values with `RegSetValueExW` | elevation | elevation |
+| `purge.services` | Disable telemetry services | `sc.exe config <svc> start= disabled` per service | elevation | elevation |
+| `purge.packages` | Remove sponsored AppX packages | `powershell Get-AppxPackage … \| Remove-AppxPackage` | elevation | elevation |
+
+## titan — customisation and power
+
+| Command | Claims | Does | Needs | Status |
+|---|---|---|---|---|
+| `titan.status` | Report tweaks, timer, power plan | `powercfg /getactivescheme` + registry reads | — | works |
+| `titan.godmode` | Create GodMode folder | `create_dir_all` with the `{ED7BA470-…}` name | — | works |
+| `titan.tweak` | Apply or revert a tweak | `reg.exe add/delete` and `compact.exe` per tweak id | elevation (HKLM tweaks) | elevation |
+| `titan.power` | Set active power plan | `powercfg /setactive` | elevation | elevation |
+| `titan.timer` | Set 0.5 ms or 15.6 ms timer resolution | `winmm timeBeginPeriod`/`timeEndPeriod` | — | works |
+| `titan.trim-ram` | Trim working sets and file cache | `EmptyWorkingSet` across processes (same path as `trim`) | — | works |
+
+## trim — memory
+
+| Command | Claims | Does | Needs | Status |
+|---|---|---|---|---|
+| `trim.status` | RAM, working set, standby telemetry | `GlobalMemoryStatusEx` for RAM; **invents** standby as `avail/3` and modified as `128 MB` | — | partial |
+| `trim.working-set` | Trim working sets | `EmptyWorkingSet` per process, reports MB freed | — | works |
+| `trim.standby` | Flush standby list | **Nothing.** Returns "not implemented" | `NtSetSystemInformation` | refuses |
+| `trim.cache` | Purge file cache | **Nothing.** Returns "not implemented" | `NtSetSystemInformation` | refuses |
+
+## servant — Windows servicing
+
+| Command | Claims | Does | Needs | Status |
+|---|---|---|---|---|
+| `servant.status` | Component store health | `dism /CheckHealth`, real WinSxS walk, `pending.xml` check | elevation | elevation |
+| `servant.sfc` | SFC verification | `sfc.exe /scannow`, maps exit codes 0/1/2/3 | elevation | elevation |
+| `servant.restore` | DISM RestoreHealth | `dism /Cleanup-Image /RestoreHealth` | elevation, internet for source files | elevation |
+| `servant.appx` | Sideload AppX/MSIX | `powershell Add-AppxPackage -Path` | elevation | elevation |
+| `servant.drivers` | Export third-party drivers | `pnputil /export-driver * <dir>`, counts real exports | elevation | elevation |
+| `servant.cleanup` | Clean WinSxS, reset base | `dism /StartComponentCleanup`; reclaimed size reported as 0 (not measured) | elevation | elevation |
+
+## ignite — boot configuration
+
+| Command | Claims | Does | Needs | Status |
+|---|---|---|---|---|
+| `ignite.status` | BCD entries and USB drives | `bcdedit /enum` parsed, plus drive enumeration | elevation | elevation |
+| `ignite.timeout` | Set boot menu timeout | `bcdedit /timeout <n>`, fails honestly | elevation | elevation |
+| `ignite.burn` | Author bootable USB from ISO | **Nothing.** Validates the ISO exists, then refuses | raw device I/O, partition table, boot sector | refuses |
+
+## vanish — storage cleaning
+
+| Command | Claims | Does | Needs | Status |
+|---|---|---|---|---|
+| `vanish.status` | Hardware, loaded databases, entry count | `GlobalMemoryStatusEx` + registry, reports which INI files loaded | — | works |
+| `vanish.analyze` | Non-destructive junk analysis | Parses Winapp2/Winapp3/built-in rules (4,105 + 855 + built-in), expands env vars and wildcards, sizes matches | `databases/` populated | works |
+| `vanish.clean` | Purge detected junk | Same scan, then deletes through `is_safe_to_delete` guards | `databases/`, elevation for machine paths | elevation |
+| `vanish.cookies` | Manage browser cookies and whitelist | Reads cookie stores, keeps a whitelist file | — | partial |
+| `vanish.custom` | List custom INI rules | Lists `Custom/*.ini` | — | works |
+| `vanish.history` | Cleaning history and total reclaimed | Reads the local history JSON | — | works |
+
+## uproot — uninstaller
+
+| Command | Claims | Does | Needs | Status |
+|---|---|---|---|---|
+| `uproot.list` | Installed Win32 and UWP apps | Enumerates the three `Uninstall` registry roots | — | works |
+| `uproot.scan` | Scan filesystem and registry for residue | Checks two guessed paths; registry keys are constructed, not looked up; byte total reported as 0 | — | partial |
+| `uproot.purge` | Purge residue | **Nothing.** Returns "not implemented" | verified sweep, elevation | refuses |
+
+## unveil — archives
+
+| Command | Claims | Does | Needs | Status |
+|---|---|---|---|---|
+| `unveil.detect` | Identify archive or installer format | Reads magic bytes and names the format | — | works |
+| `unveil.list` | List contents without extracting | `tar.exe -tf` — zip and tar only | `tar.exe` (Windows 10 1803+) | partial |
+| `unveil.extract` | Extract with Zip-Slip protection | `tar.exe -xf` into `--out` after a traversal check | `tar.exe` | partial |
+
+## swift — transfer
+
+| Command | Claims | Does | Needs | Status |
+|---|---|---|---|---|
+| `swift.copy` | High-speed **parallel** copy | Single-threaded 64 KiB loop, optional post-copy re-read for verify | — | partial |
+| `swift.sync` | Sync trees, modes diff/sync/update | Top level only, `--mode` ignored | — | partial |
+| `swift.hash` | Cryptographic checksum | FNV-1a (64-bit), labelled `fnv1a64:`; refuses any other algorithm | — | partial |
+
+## sonar — network
+
+| Command | Claims | Does | Needs | Status |
+|---|---|---|---|---|
+| `sonar.scan` | Scan subnet for live hosts | `TcpStream::connect_timeout` per host per port, sequential; finds hosts with an open port | — | partial |
+| `sonar.probe` | Probe a host for open ports | Same, against one host and the given port list | — | works |
+
+## medix — clinical reference
+
+| Command | Claims | Does | Needs | Status |
+|---|---|---|---|---|
+| `medix.status` | Complete clinical report | Returns a fixed struct | — | static |
+| `medix.lab` | Laboratory investigations by department | Fixed table, filterable by department name | — | static |
+| `medix.conflict` | Drug-drug conflict analysis | Fixed rule table, substring match on drug names. **No cited source** | — | static |
+| `medix.gst` | Pharmaceutical GST summary | Fixed figures | — | static |
+| `medix.audit` | Accreditation checklist | Fixed checklist items | — | static |
+
+## Counts
+
+| Status | Commands |
+|---|---|
+| works | 17 |
+| elevation | 14 |
+| partial | 9 |
+| static | 5 |
+| refuses | 4 |
+| **total** | **49** |

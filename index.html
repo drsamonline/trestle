@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>trestle — one frame, twelve tools</title>
+<meta name="description" content="Twelve Windows system-maintenance tools in one Rust workspace. Forty-nine commands, each labelled with what it actually does.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b1319; --bg2:#0e1a22; --surface:#12202a; --surface2:#16262f;
+  --line:rgba(150,190,215,.14); --line-strong:rgba(150,190,215,.28);
+  --ink:#dfeaf2; --dim:#8fa6b6; --dim2:#6b8296;
+  --accent:#d99b3c; --accent-dim:rgba(217,155,60,.12);
+  --ok:#4c9e78; --elev:#c98a2e; --partial:#8f9b4e; --static:#6f8494; --bad:#bd5b4c;
+  --font-sans:'IBM Plex Sans',-apple-system,Segoe UI,sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  --max:1140px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:
+    radial-gradient(900px 520px at 78% -8%, rgba(217,155,60,.09), transparent 62%),
+    radial-gradient(700px 420px at 8% 4%, rgba(76,158,120,.06), transparent 60%),
+    repeating-linear-gradient(0deg, transparent 0 23px, rgba(120,170,200,.045) 23px 24px),
+    repeating-linear-gradient(90deg, transparent 0 23px, rgba(120,170,200,.045) 23px 24px),
+    var(--bg);
+  color:var(--ink); font-family:var(--font-sans); font-size:16px; line-height:1.6;
+  -webkit-font-smoothing:antialiased; overflow-x:hidden;
+}
+a{color:inherit;text-decoration:none}
+code,.mono{font-family:var(--font-mono);font-size:.92em}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+
+/* top bar */
+.bar{position:sticky;top:0;z-index:60;background:rgba(11,19,25,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.bar__in{display:flex;align-items:center;gap:18px;height:58px;max-width:var(--max);margin:0 auto;padding:0 24px}
+.wordmark{font-family:var(--font-mono);font-weight:600;font-size:17px;letter-spacing:.02em;display:flex;align-items:center;gap:9px}
+.wordmark i{width:9px;height:9px;background:var(--accent);display:block;transform:rotate(45deg)}
+.bar__nav{margin-left:auto;display:flex;align-items:center;gap:20px;font-size:13.5px;color:var(--dim)}
+.bar__nav a:hover{color:var(--ink)}
+.pill{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+  border:1px solid var(--line-strong);border-radius:2px;padding:4px 8px;color:var(--dim)}
+.pill--win{border-color:rgba(76,158,120,.45);color:#7fc4a2}
+
+/* hero */
+.hero{padding:74px 0 54px;position:relative}
+.eyebrow{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);display:flex;align-items:center;gap:10px;margin-bottom:22px}
+.eyebrow::before{content:"";width:26px;height:1px;background:var(--accent)}
+h1{font-size:clamp(40px,6.4vw,74px);line-height:1.02;letter-spacing:-.025em;font-weight:700;max-width:15ch}
+h1 em{font-style:normal;color:var(--accent)}
+.lede{margin-top:26px;max-width:60ch;font-size:18.5px;color:#b9c9d5}
+.lede strong{color:var(--ink);font-weight:600}
+.hero__grid{display:grid;grid-template-columns:1.15fr .85fr;gap:52px;align-items:start;margin-top:8px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.btn{font-family:var(--font-mono);font-size:13.5px;padding:12px 18px;border:1px solid var(--line-strong);border-radius:2px;
+  color:var(--ink);transition:.16s ease;display:inline-flex;align-items:center;gap:9px}
+.btn:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+.btn--primary{background:var(--accent);border-color:var(--accent);color:#12191d;font-weight:600}
+.btn--primary:hover{background:#e8ab4c;color:#12191d}
+
+/* stat strip */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:44px}
+.stat{background:var(--bg2);padding:16px 18px}
+.stat b{display:block;font-family:var(--font-mono);font-size:26px;font-weight:600;line-height:1.15}
+.stat span{font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim2);font-family:var(--font-mono)}
+.stat--ok b{color:var(--ok)} .stat--elev b{color:var(--elev)} .stat--bad b{color:var(--bad)}
+
+/* drawing */
+.drawing{border:1px solid var(--line);background:linear-gradient(180deg,rgba(18,32,42,.85),rgba(11,19,25,.6));padding:14px;position:relative}
+.drawing::after{content:"FIG. 1 — ELEVATION";position:absolute;top:10px;right:12px;font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;color:var(--dim2)}
+.drawing svg{display:block;width:100%;height:auto}
+.drawing figcaption{margin-top:10px;font-size:12.5px;color:var(--dim2);font-family:var(--font-mono);line-height:1.5}
+
+/* sections */
+section{padding:64px 0;border-top:1px solid var(--line)}
+.slabel{font-family:var(--font-mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim2);
+  display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.slabel b{color:var(--accent);font-weight:500}
+h2{font-size:clamp(26px,3.4vw,38px);letter-spacing:-.02em;line-height:1.15;font-weight:700;max-width:22ch}
+.sub{margin-top:14px;max-width:66ch;color:var(--dim);font-size:16.5px}
+
+/* tool rail */
+.rail{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:34px}
+.tool{background:var(--bg2);padding:16px 15px 15px;cursor:pointer;transition:.15s;position:relative;min-width:0}
+.tool:hover{background:var(--surface2)}
+.tool__n{font-family:var(--font-mono);font-size:10.5px;color:var(--dim2)}
+.tool__name{font-family:var(--font-mono);font-size:15px;font-weight:600;margin:5px 0 4px}
+.tool__job{font-size:12.5px;color:var(--dim);line-height:1.45;overflow-wrap:break-word}
+.tool__bar{display:flex;gap:2px;margin-top:11px}
+.tool__bar i{height:3px;flex:1;background:var(--line-strong);display:block}
+.tool__bar i.on-ok{background:var(--ok)} .tool__bar i.on-elev{background:var(--elev)}
+.tool__bar i.on-partial{background:var(--partial)} .tool__bar i.on-static{background:var(--static)}
+.tool__bar i.on-refuses{background:var(--bad)}
+
+/* ledger */
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:26px 0 0}
+.chip{font-family:var(--font-mono);font-size:12px;padding:6px 11px;border:1px solid var(--line);border-radius:2px;
+  color:var(--dim);cursor:pointer;background:transparent;transition:.14s;display:inline-flex;align-items:center;gap:7px}
+.chip:hover{color:var(--ink);border-color:var(--line-strong)}
+.chip.on{background:var(--surface2);color:var(--ink);border-color:var(--line-strong)}
+.chip i{width:7px;height:7px;border-radius:50%;display:block}
+.search{margin-left:auto;font-family:var(--font-mono);font-size:12.5px;background:var(--bg2);border:1px solid var(--line);
+  color:var(--ink);padding:7px 11px;border-radius:2px;min-width:200px}
+.search::placeholder{color:var(--dim2)}
+.search:focus{outline:none;border-color:var(--accent)}
+.tblwrap{margin-top:14px;border:1px solid var(--line);overflow-x:auto;max-height:620px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:760px}
+thead th{position:sticky;top:0;background:var(--surface);text-align:left;font-family:var(--font-mono);font-size:10.5px;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--dim2);padding:10px 12px;border-bottom:1px solid var(--line-strong);font-weight:500;z-index:2}
+tbody td{padding:9px 12px;border-bottom:1px solid rgba(150,190,215,.07);vertical-align:top;color:#c3d2dd}
+tbody tr:nth-child(even){background:rgba(255,255,255,.014)}
+tbody tr:hover{background:rgba(217,155,60,.05)}
+td.cmd{font-family:var(--font-mono);font-size:12.5px;color:var(--ink);white-space:nowrap}
+td.does{color:var(--dim);max-width:44ch}
+td.does code,td.cmd code{font-family:var(--font-mono);font-size:11.5px;color:#e0b872;background:rgba(217,155,60,.07);padding:1px 4px;border-radius:2px}
+.st{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;
+  padding:3px 7px;border-radius:2px;border:1px solid;display:inline-block}
+.st--works{color:var(--ok);border-color:rgba(76,158,120,.4);background:rgba(76,158,120,.1)}
+.st--elevation{color:var(--elev);border-color:rgba(201,138,46,.4);background:rgba(201,138,46,.1)}
+.st--partial{color:var(--partial);border-color:rgba(143,155,78,.4);background:rgba(143,155,78,.1)}
+.st--static{color:var(--static);border-color:rgba(111,132,148,.4);background:rgba(111,132,148,.1)}
+.st--refuses{color:var(--bad);border-color:rgba(189,91,76,.45);background:rgba(189,91,76,.1)}
+.count{font-family:var(--font-mono);font-size:12px;color:var(--dim2);margin-top:10px}
+
+/* fixes */
+.fixes{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:34px}
+.fix{background:var(--bg2);padding:22px}
+.fix__tag{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.1em;color:var(--bad);text-transform:uppercase}
+.fix h3{font-size:16.5px;margin:9px 0 8px;font-weight:600;line-height:1.3}
+.fix p{font-size:13.5px;color:var(--dim);line-height:1.6}
+.fix code{color:#e0b872;font-size:12.5px}
+
+/* install */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:34px;margin-top:34px}
+.code{border:1px solid var(--line);background:#0a1218}
+.code__h{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim2);
+  padding:9px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.code pre{padding:15px 14px;overflow-x:auto;font-family:var(--font-mono);font-size:12.5px;line-height:1.85;color:#c3d2dd}
+.code pre b{color:var(--accent);font-weight:500}
+.code pre s{color:var(--dim2);text-decoration:none}
+.notes li{list-style:none;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--dim);display:flex;gap:12px}
+.notes li:last-child{border-bottom:0}
+.notes li b{color:var(--ink);font-weight:600;min-width:104px;flex-shrink:0;font-family:var(--font-mono);font-size:12.5px;padding-top:2px}
+.notes a{color:var(--accent);border-bottom:1px solid rgba(217,155,60,.35)}
+
+/* footer */
+footer{border-top:1px solid var(--line);padding:40px 0 56px;color:var(--dim2);font-size:13px}
+.foot{display:flex;flex-wrap:wrap;gap:18px 34px;align-items:baseline}
+.foot a{color:var(--dim)}
+.foot a:hover{color:var(--accent)}
+.foot__note{margin-top:22px;max-width:74ch;font-size:12.5px;line-height:1.65;color:var(--dim2)}
+
+@media (max-width:900px){
+  .hero__grid,.cols,.fixes{grid-template-columns:1fr}
+  .rail{grid-template-columns:repeat(2,1fr)}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .bar__nav{gap:14px;font-size:12.5px}
+  .bar__nav .hide-sm{display:none}
+  .search{margin-left:0;width:100%}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.reveal{opacity:0;transform:translateY(10px);animation:rise .6s ease forwards}
+.reveal:nth-child(2){animation-delay:.05s}.reveal:nth-child(3){animation-delay:.1s}
+@keyframes rise{to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div class="bar__in">
+    <a class="wordmark" href="#top"><i></i>trestle</a>
+    <nav class="bar__nav">
+      <a href="#bench" class="hide-sm">The bench</a>
+      <a href="#ledger">Status ledger</a>
+      <a href="#install">Install</a>
+      <a href="demo/">Demo</a>
+      <span class="pill pill--win">Windows x64</span>
+    </nav>
+  </div>
+</div>
+
+<main id="top">
+<div class="wrap">
+  <section class="hero" style="border-top:0">
+    <div class="hero__grid">
+      <div>
+        <div class="eyebrow">Rust workspace · 12 tools · 49 commands</div>
+        <h1>One frame, <em>twelve tools.</em></h1>
+        <p class="lede">
+          Twelve Windows system-maintenance tools, each with a console binary and a native
+          Win32 GUI, standing on one shared frame. No runtime, no installer, no telemetry.
+          <strong>And every command labelled with what it actually does</strong> — including the
+          four that used to claim work they never did.
+        </p>
+        <div class="cta">
+          <a class="btn btn--primary" href="#install">Get the binaries</a>
+          <a class="btn" href="demo/">Open the demo →</a>
+          <a class="btn" href="https://github.com/drsamonline/trestle">Source</a>
+        </div>
+        <div class="stats">
+          <div class="stat"><b>12</b><span>tools</span></div>
+          <div class="stat"><b>49</b><span>commands</span></div>
+          <div class="stat stat--ok"><b>17</b><span>work, no admin</span></div>
+          <div class="stat stat--bad"><b>4</b><span>refuse</span></div>
+        </div>
+      </div>
+
+      <figure class="drawing">
+        <svg viewBox="0 0 420 300" role="img" aria-label="Technical elevation of a trestle: a board on two A-frames, with twelve status squares on the board.">
+          <defs>
+            <pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+              <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(195,214,226,.45)" stroke-width="1.2"/>
+            </pattern>
+          </defs>
+
+          <!-- dimension line -->
+          <g stroke="rgba(217,155,60,.75)" stroke-width="1" fill="none">
+            <line x1="46" y1="30" x2="374" y2="30"/>
+            <line x1="46" y1="25" x2="46" y2="35"/>
+            <line x1="374" y1="25" x2="374" y2="35"/>
+          </g>
+          <text x="210" y="24" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#e0b872" letter-spacing="1.2">1 640 MM</text>
+
+          <!-- twelve status squares on the board -->
+          <g>
+            <rect x="120" y="46" width="11" height="11" fill="#12202a" stroke="#4c9e78" stroke-width="1.5"/>
+            <rect x="134" y="46" width="11" height="11" fill="#12202a" stroke="#4c9e78" stroke-width="1.5"/>
+            <rect x="148" y="46" width="11" height="11" fill="#12202a" stroke="#c98a2e" stroke-width="1.5"/>
+            <rect x="162" y="46" width="11" height="11" fill="#12202a" stroke="#c98a2e" stroke-width="1.5"/>
+            <rect x="176" y="46" width="11" height="11" fill="#12202a" stroke="#bd5b4c" stroke-width="1.5"/>
+            <rect x="190" y="46" width="11" height="11" fill="#12202a" stroke="#8f9b4e" stroke-width="1.5"/>
+            <rect x="204" y="46" width="11" height="11" fill="#12202a" stroke="#bd5b4c" stroke-width="1.5"/>
+            <rect x="218" y="46" width="11" height="11" fill="#12202a" stroke="#8f9b4e" stroke-width="1.5"/>
+            <rect x="232" y="46" width="11" height="11" fill="#12202a" stroke="#8f9b4e" stroke-width="1.5"/>
+            <rect x="246" y="46" width="11" height="11" fill="#12202a" stroke="#4c9e78" stroke-width="1.5"/>
+            <rect x="260" y="46" width="11" height="11" fill="#12202a" stroke="#4c9e78" stroke-width="1.5"/>
+            <rect x="274" y="46" width="11" height="11" fill="#12202a" stroke="#6f8494" stroke-width="1.5"/>
+          </g>
+          <text x="120" y="40" font-family="IBM Plex Mono, monospace" font-size="8" fill="#8fa6b6">12 tools</text>
+
+          <!-- board -->
+          <rect x="46" y="66" width="328" height="15" fill="url(#hatch)" stroke="#c3d6e2" stroke-width="1.8"/>
+
+          <!-- A-frames -->
+          <g stroke="#c3d6e2" stroke-width="2" fill="none">
+            <line x1="78" y1="81" x2="56" y2="252"/>
+            <line x1="116" y1="81" x2="138" y2="252"/>
+            <line x1="304" y1="81" x2="282" y2="252"/>
+            <line x1="342" y1="81" x2="364" y2="252"/>
+          </g>
+          <g stroke="#9db6c6" stroke-width="1.4" fill="none">
+            <line x1="63" y1="186" x2="130" y2="186"/>
+            <line x1="290" y1="186" x2="357" y2="186"/>
+            <line x1="97" y1="214" x2="323" y2="214" stroke-dasharray="6 5"/>
+          </g>
+
+          <!-- floor -->
+          <line x1="34" y1="252" x2="386" y2="252" stroke="rgba(195,214,226,.6)" stroke-width="1.4"/>
+          <g stroke="rgba(195,214,226,.4)" stroke-width="1.2">
+            <line x1="56" y1="252" x2="49" y2="261"/><line x1="138" y1="252" x2="145" y2="261"/>
+            <line x1="282" y1="252" x2="275" y2="261"/><line x1="364" y1="252" x2="371" y2="261"/>
+          </g>
+
+          <!-- callout: the frame -->
+          <line x1="210" y1="81" x2="210" y2="122" stroke="rgba(217,155,60,.8)" stroke-width="1.2"/>
+          <circle cx="210" cy="124" r="2.8" fill="#d99b3c"/>
+          <text x="220" y="120" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#e0b872">common_ui</text>
+          <text x="220" y="133" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#8fa6b6">the frame — 1 313 lines</text>
+          <text x="220" y="144" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#8fa6b6">of Win32 every tool</text>
+          <text x="220" y="155" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#8fa6b6">stands on</text>
+
+          <!-- notes -->
+          <g font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#6b8296">
+            <text x="50" y="272">board</text>
+            <text x="50" y="283">two A-frames</text>
+            <text x="292" y="272">knocks flat</text>
+            <text x="292" y="283">no fasteners</text>
+          </g>
+        </svg>
+        <figcaption>Twelve tools, one frame. The outline colour is the tool's audit status.</figcaption>
+      </figure>
+    </div>
+  </section>
+</div>
+
+<div class="wrap">
+  <section id="bench">
+    <div class="slabel"><b>01</b> the bench</div>
+    <h2>Twelve tools that share a frame, not a purpose</h2>
+    <p class="sub">
+      A debloater and a subnet scanner have nothing to say to each other, so each keeps its own
+      crate, its own CLI and its own GUI. What they share is <code class="mono">common_ui</code> —
+      window creation, list views, the log pane, the status bar, DPI scaling — so a fix lands once
+      instead of twelve times. The bar under each name is its commands, coloured by audit status.
+    </p>
+    <div class="rail" id="rail"></div>
+  </section>
+</div>
+
+<div class="wrap">
+  <section id="ledger">
+    <div class="slabel"><b>02</b> status ledger</div>
+    <h2>The audit is the front page</h2>
+    <p class="sub">
+      All 49 declared commands, each with what its help text claims, what the code actually does, and
+      whether it needs an admin prompt. Generated from
+      <code class="mono">docs/CAPABILITY-MATRIX.md</code> by <code class="mono">scripts/build_site.py</code>,
+      which CI fails if it drifts. Nothing here is observed running on Windows yet — CI is the first
+      real compile.
+    </p>
+    <div class="controls" id="chips"></div>
+    <div class="tblwrap">
+      <table>
+        <thead><tr><th style="width:150px">Command</th><th style="width:100px">Status</th><th>What it actually does</th><th style="width:96px">Needs</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="count" id="count"></div>
+  </section>
+</div>
+
+<div class="wrap">
+  <section id="fixed">
+    <div class="slabel"><b>03</b> what changed</div>
+    <h2>Twelve commands used to lie</h2>
+    <p class="sub">
+      Every one returned a success message on a path where the work had not happened. They now
+      return an error naming what is missing. These are the four that mattered most.
+    </p>
+    <div class="fixes">
+      <div class="fix">
+        <div class="fix__tag">ignite · burn</div>
+        <h3>“Successfully formatted D: and authored bootable media”</h3>
+        <p>It checked the ISO existed and returned. It never opened the drive. Now it refuses, and
+        points at Rufus and the Media Creation Tool until real raw-device writing exists.</p>
+      </div>
+      <div class="fix">
+        <div class="fix__tag">uproot · purge</div>
+        <h3>“Purged 7 residual files and registry entries”</h3>
+        <p>The whole function was <code>Ok(rep.file_paths.len() + rep.registry_keys.len())</code> — it
+        counted what it planned to delete and called it purged. It deleted nothing.</p>
+      </div>
+      <div class="fix">
+        <div class="fix__tag">servant · sfc</div>
+        <h3>“Found corrupted files and successfully repaired them”</h3>
+        <p>That string was on the <code>Err</code> branch — the branch taken when
+        <code>sfc.exe</code> could not launch at all, i.e. whenever you were not elevated.</p>
+      </div>
+      <div class="fix">
+        <div class="fix__tag">swift · hash</div>
+        <h3>“Cryptographic checksum: 8f3a…8f3a…”</h3>
+        <p>FNV-1a, printed twice to look like a 128-bit digest, with <code>--algo</code> ignored. Anyone
+        verifying a download against it was verifying nothing.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="wrap">
+  <section id="install">
+    <div class="slabel"><b>04</b> install</div>
+    <h2>Windows 10 / 11, x64 — and nothing else</h2>
+    <p class="sub">
+      This is not a portability oversight. <code class="mono">common_ui</code> links
+      <code class="mono">user32</code>, <code class="mono">gdi32</code>, <code class="mono">comctl32</code>,
+      <code class="mono">advapi32</code>, <code class="mono">kernel32</code> and <code class="mono">psapi</code>
+      directly, and every tool reads <code class="mono">std::os::windows</code>. There is no macOS or
+      Linux build and there will not be one.
+    </p>
+    <div class="cols">
+      <div class="code">
+        <div class="code__h"><span>PowerShell</span><span>build from source</span></div>
+<pre><s># Rust 1.75+ and the MSVC build tools</s>
+<b>git clone</b> https://github.com/drsamonline/trestle
+<b>cd</b> trestle
+<b>cargo build</b> --workspace --release
+<b>.\scripts\package.ps1</b>   <s># 24 binaries → &lt;tool&gt;\bin\</s>
+<b>.\scripts\fetch_databases.ps1</b>   <s># vanish rule set</s>
+</pre>
+      </div>
+      <ul class="notes">
+        <li><b>Releases</b><span>One zip per tool, containing the CLI and the GUI binary, built by
+          <code class="mono">.github/workflows/release.yml</code> on a tag.</span></li>
+        <li><b>Elevation</b><span>14 of the 49 commands run a Windows tool that needs an admin
+          prompt. Run <code class="mono">dism</code>, <code class="mono">sfc</code> and
+          <code class="mono">bcdedit</code> paths from an Administrator terminal.</span></li>
+        <li><b>Databases</b><span>The Winapp2 rule set is CC-BY-SA-4.0 and is never bundled —
+          <code class="mono">vanish</code> fetches it into <code class="mono">databases/</code>.</span></li>
+        <li><b>Docs</b><span><a href="https://github.com/drsamonline/trestle/blob/main/docs/AUDIT.md">AUDIT</a> ·
+          <a href="https://github.com/drsamonline/trestle/blob/main/docs/CAPABILITY-MATRIX.md">capability matrix</a> ·
+          <a href="https://github.com/drsamonline/trestle/blob/main/docs/PLAN.md">plan</a> ·
+          <a href="https://github.com/drsamonline/trestle/blob/main/DISCLAIMER.md">disclaimer</a></span></li>
+      </ul>
+    </div>
+  </section>
+</div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <span class="wordmark" style="font-size:14px"><i></i>trestle</span>
+      <a href="https://github.com/drsamonline/trestle">GitHub</a>
+      <a href="demo/">Interface demo</a>
+      <a href="https://github.com/drsamonline/trestle/blob/main/NOTICE">Third-party notice</a>
+      <a href="https://github.com/drsamonline/trestle/blob/main/PRIVACY.md">Privacy</a>
+      <span style="margin-left:auto;font-family:var(--font-mono);font-size:11.5px">PolyForm Noncommercial 1.0.0</span>
+    </div>
+    <p class="foot__note">
+      These tools change the machine they run on: services, registry policies, boot configuration,
+      power plans, files. Take a restore point before a writing command. Nothing here is antivirus,
+      and <code class="mono">medix</code> is a static reference table, not clinical software — read the
+      disclaimer before you rely on any output.
+    </p>
+  </div>
+</footer>
+
+<script id="command-data" type="application/json">
+{"tools":[{"name":"frame","job":"Borderless fullscreen, always-on-top, restore"},{"name":"ignite","job":"BCD boot entries, timeout, bootable USB"},{"name":"medix","job":"Clinical reference and accreditation checklist"},{"name":"purge","job":"Debloater, telemetry and privacy hardening"},{"name":"servant","job":"SFC, DISM servicing, AppX, driver export"},{"name":"sonar","job":"Subnet scan and TCP port probe"},{"name":"swift","job":"Copy, sync and checksum"},{"name":"titan","job":"Tweaks, GodMode, power plans, timer"},{"name":"trim","job":"RAM working-set trim, standby, cache"},{"name":"unveil","job":"Archive identify, list and extract"},{"name":"uproot","job":"Uninstaller and residue sweep"},{"name":"vanish","job":"Deep storage cleaner on Winapp2 rules"}],"commands":[{"tool":"frame","cmd":"list","claims":"List running application windows","does":"`EnumWindows` + `IsWindowVisible`, filters to titled top-level windows","needs":"","status":"works"},{"tool":"frame","cmd":"borderless","claims":"Make target window borderless fullscreen","does":"`SetWindowLongPtrW` strips `WS_CAPTION`/`WS_THICKFRAME`, `SetWindowPos` to monitor bounds","needs":"","status":"works"},{"tool":"frame","cmd":"topmost","claims":"Toggle always-on-top","does":"`SetWindowPos(HWND_TOPMOST/HWND_NOTOPMOST)`","needs":"","status":"works"},{"tool":"frame","cmd":"restore","claims":"Restore caption and borders","does":"Re-applies the saved style bits","needs":"","status":"works"},{"tool":"purge","cmd":"status","claims":"Inspect services, policies, packages","does":"Reads ~20 telemetry policy values from `HKLM`/`HKCU` via `RegQueryValueExW`","needs":"","status":"works"},{"tool":"purge","cmd":"profile","claims":"Apply hardening profile (basic/balanced/strict)","does":"Writes the policy values with `RegSetValueExW`","needs":"elevation","status":"elevation"},{"tool":"purge","cmd":"services","claims":"Disable telemetry services","does":"`sc.exe config <svc> start= disabled` per service","needs":"elevation","status":"elevation"},{"tool":"purge","cmd":"packages","claims":"Remove sponsored AppX packages","does":"`powershell Get-AppxPackage … | Remove-AppxPackage`","needs":"elevation","status":"elevation"},{"tool":"titan","cmd":"status","claims":"Report tweaks, timer, power plan","does":"`powercfg /getactivescheme` + registry reads","needs":"","status":"works"},{"tool":"titan","cmd":"godmode","claims":"Create GodMode folder","does":"`create_dir_all` with the `{ED7BA470-…}` name","needs":"","status":"works"},{"tool":"titan","cmd":"tweak","claims":"Apply or revert a tweak","does":"`reg.exe add/delete` and `compact.exe` per tweak id","needs":"elevation (HKLM tweaks)","status":"elevation"},{"tool":"titan","cmd":"power","claims":"Set active power plan","does":"`powercfg /setactive`","needs":"elevation","status":"elevation"},{"tool":"titan","cmd":"timer","claims":"Set 0.5 ms or 15.6 ms timer resolution","does":"`winmm timeBeginPeriod`/`timeEndPeriod`","needs":"","status":"works"},{"tool":"titan","cmd":"trim-ram","claims":"Trim working sets and file cache","does":"`EmptyWorkingSet` across processes (same path as `trim`)","needs":"","status":"works"},{"tool":"trim","cmd":"status","claims":"RAM, working set, standby telemetry","does":"`GlobalMemoryStatusEx` for RAM; **invents** standby as `avail/3` and modified as `128 MB`","needs":"","status":"partial"},{"tool":"trim","cmd":"working-set","claims":"Trim working sets","does":"`EmptyWorkingSet` per process, reports MB freed","needs":"","status":"works"},{"tool":"trim","cmd":"standby","claims":"Flush standby list","does":"**Nothing.** Returns \"not implemented\"","needs":"`NtSetSystemInformation`","status":"refuses"},{"tool":"trim","cmd":"cache","claims":"Purge file cache","does":"**Nothing.** Returns \"not implemented\"","needs":"`NtSetSystemInformation`","status":"refuses"},{"tool":"servant","cmd":"status","claims":"Component store health","does":"`dism /CheckHealth`, real WinSxS walk, `pending.xml` check","needs":"elevation","status":"elevation"},{"tool":"servant","cmd":"sfc","claims":"SFC verification","does":"`sfc.exe /scannow`, maps exit codes 0/1/2/3","needs":"elevation","status":"elevation"},{"tool":"servant","cmd":"restore","claims":"DISM RestoreHealth","does":"`dism /Cleanup-Image /RestoreHealth`","needs":"elevation, internet for source files","status":"elevation"},{"tool":"servant","cmd":"appx","claims":"Sideload AppX/MSIX","does":"`powershell Add-AppxPackage -Path`","needs":"elevation","status":"elevation"},{"tool":"servant","cmd":"drivers","claims":"Export third-party drivers","does":"`pnputil /export-driver * <dir>`, counts real exports","needs":"elevation","status":"elevation"},{"tool":"servant","cmd":"cleanup","claims":"Clean WinSxS, reset base","does":"`dism /StartComponentCleanup`; reclaimed size reported as 0 (not measured)","needs":"elevation","status":"elevation"},{"tool":"ignite","cmd":"status","claims":"BCD entries and USB drives","does":"`bcdedit /enum` parsed, plus drive enumeration","needs":"elevation","status":"elevation"},{"tool":"ignite","cmd":"timeout","claims":"Set boot menu timeout","does":"`bcdedit /timeout <n>`, fails honestly","needs":"elevation","status":"elevation"},{"tool":"ignite","cmd":"burn","claims":"Author bootable USB from ISO","does":"**Nothing.** Validates the ISO exists, then refuses","needs":"raw device I/O, partition table, boot sector","status":"refuses"},{"tool":"vanish","cmd":"status","claims":"Hardware, loaded databases, entry count","does":"`GlobalMemoryStatusEx` + registry, reports which INI files loaded","needs":"","status":"works"},{"tool":"vanish","cmd":"analyze","claims":"Non-destructive junk analysis","does":"Parses Winapp2/Winapp3/built-in rules (4,105 + 855 + built-in), expands env vars and wildcards, sizes matches","needs":"`databases/` populated","status":"works"},{"tool":"vanish","cmd":"clean","claims":"Purge detected junk","does":"Same scan, then deletes through `is_safe_to_delete` guards","needs":"`databases/`, elevation for machine paths","status":"elevation"},{"tool":"vanish","cmd":"cookies","claims":"Manage browser cookies and whitelist","does":"Reads cookie stores, keeps a whitelist file","needs":"","status":"partial"},{"tool":"vanish","cmd":"custom","claims":"List custom INI rules","does":"Lists `Custom/*.ini`","needs":"","status":"works"},{"tool":"vanish","cmd":"history","claims":"Cleaning history and total reclaimed","does":"Reads the local history JSON","needs":"","status":"works"},{"tool":"uproot","cmd":"list","claims":"Installed Win32 and UWP apps","does":"Enumerates the three `Uninstall` registry roots","needs":"","status":"works"},{"tool":"uproot","cmd":"scan","claims":"Scan filesystem and registry for residue","does":"Checks two guessed paths; registry keys are constructed, not looked up; byte total reported as 0","needs":"","status":"partial"},{"tool":"uproot","cmd":"purge","claims":"Purge residue","does":"**Nothing.** Returns \"not implemented\"","needs":"verified sweep, elevation","status":"refuses"},{"tool":"unveil","cmd":"detect","claims":"Identify archive or installer format","does":"Reads magic bytes and names the format","needs":"","status":"works"},{"tool":"unveil","cmd":"list","claims":"List contents without extracting","does":"`tar.exe -tf` — zip and tar only","needs":"`tar.exe` (Windows 10 1803+)","status":"partial"},{"tool":"unveil","cmd":"extract","claims":"Extract with Zip-Slip protection","does":"`tar.exe -xf` into `--out` after a traversal check","needs":"`tar.exe`","status":"partial"},{"tool":"swift","cmd":"copy","claims":"High-speed **parallel** copy","does":"Single-threaded 64 KiB loop, optional post-copy re-read for verify","needs":"","status":"partial"},{"tool":"swift","cmd":"sync","claims":"Sync trees, modes diff/sync/update","does":"Top level only, `--mode` ignored","needs":"","status":"partial"},{"tool":"swift","cmd":"hash","claims":"Cryptographic checksum","does":"FNV-1a (64-bit), labelled `fnv1a64:`; refuses any other algorithm","needs":"","status":"partial"},{"tool":"sonar","cmd":"scan","claims":"Scan subnet for live hosts","does":"`TcpStream::connect_timeout` per host per port, sequential; finds hosts with an open port","needs":"","status":"partial"},{"tool":"sonar","cmd":"probe","claims":"Probe a host for open ports","does":"Same, against one host and the given port list","needs":"","status":"works"},{"tool":"medix","cmd":"status","claims":"Complete clinical report","does":"Returns a fixed struct","needs":"","status":"static"},{"tool":"medix","cmd":"lab","claims":"Laboratory investigations by department","does":"Fixed table, filterable by department name","needs":"","status":"static"},{"tool":"medix","cmd":"conflict","claims":"Drug-drug conflict analysis","does":"Fixed rule table, substring match on drug names. **No cited source**","needs":"","status":"static"},{"tool":"medix","cmd":"gst","claims":"Pharmaceutical GST summary","does":"Fixed figures","needs":"","status":"static"},{"tool":"medix","cmd":"audit","claims":"Accreditation checklist","does":"Fixed checklist items","needs":"","status":"static"}]}
+</script>
+
+<script>
+(function(){
+  var DATA = JSON.parse(document.getElementById('command-data').textContent);
+  var tools = DATA.tools, commands = DATA.commands;
+  if (!commands.length) return;
+
+  var ORDER = ['works','elevation','partial','static','refuses'];
+  var LABEL = {works:'works',elevation:'needs admin',partial:'partial',static:'static',refuses:'refuses'};
+
+  /* ---- tool rail ---- */
+  var rail = document.getElementById('rail');
+  var frag = document.createDocumentFragment();
+  tools.forEach(function(t, i){
+    var counts = {};
+    commands.filter(function(c){return c.tool===t.name}).forEach(function(c){
+      counts[c.status] = (counts[c.status]||0)+1;
+    });
+    var total = commands.filter(function(c){return c.tool===t.name}).length;
+    var d = document.createElement('div');
+    d.className = 'tool';
+    d.innerHTML = '<div class="tool__n">' + String(i+1).padStart(2,'0') + ' · ' + total + ' cmds</div>' +
+                  '<div class="tool__name">' + t.name + '</div>' +
+                  '<div class="tool__job">' + t.job + '</div>' +
+                  '<div class="tool__bar">' +
+                    ORDER.map(function(s){
+                      return '<i class="on-' + s + '" style="opacity:' + (counts[s]?1:.16) + '"></i>';
+                    }).join('') +
+                  '</div>';
+    d.addEventListener('click', function(){
+      document.getElementById('ledger').scrollIntoView({behavior:'smooth'});
+      setFilter('all'); document.getElementById('q').value = t.name; render();
+    });
+    frag.appendChild(d);
+  });
+  rail.appendChild(frag);
+
+  /* ---- chips ---- */
+  var chips = document.getElementById('chips');
+  var active = 'all';
+  var all = ['all'].concat(ORDER);
+  all.forEach(function(s){
+    var b = document.createElement('button');
+    b.className = 'chip' + (s==='all'?' on':'');
+    b.dataset.st = s;
+    b.innerHTML = (s==='all' ? 'all' : '<i style="background:var(--'+s+')"></i>' + LABEL[s]) +
+                  ' <span style="color:var(--dim2)">' +
+                  (s==='all' ? commands.length : commands.filter(function(c){return c.status===s}).length) + '</span>';
+    b.addEventListener('click', function(){ setFilter(s); render(); });
+    chips.appendChild(b);
+  });
+  function setFilter(s){
+    active = s;
+    [].forEach.call(chips.children, function(c){ c.classList.toggle('on', c.dataset.st===s); });
+  }
+
+  var q = document.createElement('input');
+  q.className = 'search'; q.id = 'q'; q.type = 'search';
+  q.placeholder = 'filter: purge, elevation, install…';
+  q.addEventListener('input', render);
+  chips.appendChild(q);
+
+  /* ---- table ---- */
+  var rows = document.getElementById('rows'), countEl = document.getElementById('count');
+  function esc(s){ return String(s).replace(/[&<>]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
+  function md(s){ return esc(s).replace(/`([^`]+)`/g, '<code>$1</code>'); }
+  function render(){
+    var term = (q.value||'').toLowerCase();
+    var list = commands.filter(function(c){
+      if (active !== 'all' && c.status !== active) return false;
+      if (!term) return true;
+      return (c.tool+' '+c.cmd+' '+c.does+' '+c.needs+' '+c.status).toLowerCase().indexOf(term) > -1;
+    });
+    rows.innerHTML = list.map(function(c){
+      return '<tr><td class="cmd">' + esc(c.tool) + '.' + esc(c.cmd) + '</td>' +
+             '<td><span class="st st--' + c.status + '">' + LABEL[c.status] + '</span></td>' +
+             '<td class="does">' + md(c.does) + '</td>' +
+             '<td class="mono" style="font-size:11.5px;color:var(--dim2)">' + esc(c.needs || '—') + '</td></tr>';
+    }).join('') || '<tr><td colspan="4" style="padding:22px;color:var(--dim2)">No command matches.</td></tr>';
+    countEl.textContent = list.length + ' of ' + commands.length + ' commands';
+  }
+  render();
+})();
+</script>
+</body>
+</html>

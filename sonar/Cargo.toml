@@ -1,0 +1,23 @@
+[package]
+name = "sonar"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Network IP Subnet Scanner & Port Prober application rebuilt from clean-room specifications"
+
+[[bin]]
+name = "sonar"
+path = "src/main.rs"
+
+[[bin]]
+name = "sonar-gui"
+path = "src/gui.rs"
+
+[dependencies]
+clap.workspace = true
+common_ui.workspace = true
+serde.workspace = true
+serde_json.workspace = true

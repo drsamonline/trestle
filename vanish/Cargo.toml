@@ -1,0 +1,23 @@
+[package]
+name = "vanish"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Modern Deep Storage Cleaner & Winapp2 Privacy Optimizer rebuilt from clean-room specifications"
+
+[[bin]]
+name = "vanish"
+path = "src/main.rs"
+
+[[bin]]
+name = "vanish-gui"
+path = "src/gui.rs"
+
+[dependencies]
+clap.workspace = true
+common_ui.workspace = true
+serde.workspace = true
+serde_json.workspace = true

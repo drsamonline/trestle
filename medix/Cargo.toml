@@ -1,0 +1,23 @@
+[package]
+name = "medix"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Clinical reference and accreditation checklist: static tables for lab investigations, drug-conflict rules, GST and quality standards. Holds no patient records."
+
+[[bin]]
+name = "medix"
+path = "src/main.rs"
+
+[[bin]]
+name = "medix-gui"
+path = "src/gui.rs"
+
+[dependencies]
+clap.workspace = true
+common_ui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
