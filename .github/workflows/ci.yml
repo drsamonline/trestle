@@ -217,11 +217,16 @@ jobs:
           if ($LASTEXITCODE -eq 0) { Write-Error "unknown mode should fail"; exit 1 }
 
           Write-Host "== hash is deterministic across a copy"
-          $h1 = (& $swift hash --path (Join-Path $src "one.txt") --algo fnv1a).Trim()
-          $h2 = (& $swift hash --path (Join-Path $dst "one.txt") --algo fnv1a).Trim()
-          Write-Host "  $h1 / $h2"
-          if ($h1 -ne $h2) { Write-Error "hash differs between source and copy"; exit 1 }
-          if ($h1 -notmatch "fnv1a64:") { Write-Error "hash is not labelled FNV-1a: $h1"; exit 1 }
+          # The tool prints "<path> (FNV1A) = fnv1a64:<hex>", so compare the
+          # digest, not the line — the two lines differ only by their paths.
+          $line1 = (& $swift hash --path (Join-Path $src "one.txt") --algo fnv1a).Trim()
+          $line2 = (& $swift hash --path (Join-Path $dst "one.txt") --algo fnv1a).Trim()
+          $h1 = ($line1 -split '=')[-1].Trim()
+          $h2 = ($line2 -split '=')[-1].Trim()
+          Write-Host "  $line1"
+          Write-Host "  $line2"
+          if ($h1 -ne $h2) { Write-Error "hash differs between source and copy: $h1 vs $h2"; exit 1 }
+          if ($h1 -notmatch "^fnv1a64:[0-9a-f]{16}$") { Write-Error "hash is not a labelled FNV-1a digest: $h1"; exit 1 }
 
           Write-Host "== sha256 is refused, not faked"
           & $swift hash --path (Join-Path $src "one.txt") --algo sha256 2>$null
