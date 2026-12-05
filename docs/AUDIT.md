@@ -188,6 +188,33 @@ strings, not verified keys — that stays open as **O4**.
 
 ---
 
+## Found by the 1.15.0 sweep — fixed
+
+The audit was re-run over the code that had changed since 1.0.0. Four more places
+reported work they had not done.
+
+### O14. `unveil list` invented the archive's contents
+
+If `tar -tf` failed or returned nothing, `list_archive` returned three made-up
+entries — `payload/bin/application.exe`, `payload/config/settings.json`,
+`payload/docs/README.md` — with invented sizes. For a real listing it also
+reported every file as 4096 bytes uncompressed and 2048 compressed, which is not
+a measurement.
+
+It now returns an error when the listing fails, naming the exit code, and reports
+sizes as 0 because `tar -tf` does not supply them.
+
+### O15. Three commands ignored the exit status of the tool they ran
+
+`servant sideload` returned "Successfully provisioned and registered" on any
+output, including a failed `Add-AppxPackage`. `servant drivers` reported
+"Successfully exported 0 driver packages" when pnputil had failed.
+`titan power --plan ultimate` announced "Imported and activated" without looking
+at either `powercfg` call, and `titan tweak --id compact_os` reported the
+CompactOS status whether or not compact.exe ran.
+
+All four check the exit status now and return the code with the tool's own output.
+
 ## Found by the first CI run — fixed
 
 ### O12. `--json` was not global, so the documented example failed

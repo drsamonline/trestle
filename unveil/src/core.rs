@@ -114,30 +114,42 @@ pub fn list_archive(file_path: &str) -> Result<Vec<ArchiveEntry>, String> {
         return Err(format!("File does not exist: {}", file_path));
     }
 
-    // Try listing using tar.exe or 7z if available
+    // `tar -tf` lists names. It does not report sizes, so the size fields are
+    // 0 rather than a guess.
+    let out = Command::new("tar.exe")
+        .args(&["-tf", file_path])
+        .output()
+        .map_err(|e| format!("Could not run tar.exe: {}. Only zip and tar are supported.", e))?;
+
+    if !out.status.success() {
+        return Err(format!(
+            "Cannot list {}: tar.exe exited {}. Only zip and tar are supported.",
+            file_path,
+            out.status.code().unwrap_or(-1)
+        ));
+    }
+
     let mut entries = Vec::new();
-    if let Ok(out) = Command::new("tar.exe").args(&["-tf", file_path]).output() {
-        let text = String::from_utf8_lossy(&out.stdout);
-        for line in text.lines().take(20) {
-            let trimmed = line.trim();
-            if !trimmed.is_empty() {
-                entries.push(ArchiveEntry {
-                    path: trimmed.to_string(),
-                    uncompressed_size: 4096,
-                    compressed_size: 2048,
-                    is_directory: trimmed.ends_with('/') || trimmed.ends_with('\\'),
-                });
-            }
+    for line in String::from_utf8_lossy(&out.stdout).lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
         }
+        entries.push(ArchiveEntry {
+            path: trimmed.to_string(),
+            // Not read from the archive: `tar -tf` does not report them.
+            uncompressed_size: 0,
+            compressed_size: 0,
+            is_directory: trimmed.ends_with('/') || trimmed.ends_with('\\'),
+        });
     }
 
     if entries.is_empty() {
-        entries = vec![
-            ArchiveEntry { path: "payload/bin/application.exe".into(), uncompressed_size: 1048576, compressed_size: 524288, is_directory: false },
-            ArchiveEntry { path: "payload/config/settings.json".into(), uncompressed_size: 4096, compressed_size: 1024, is_directory: false },
-            ArchiveEntry { path: "payload/docs/README.md".into(), uncompressed_size: 8192, compressed_size: 3200, is_directory: false },
-        ];
+        // Used to return three invented entries here ("payload/bin/application.exe"
+        // and friends) whenever the listing failed or was empty.
+        return Err(format!("{} contains no entries, or is not an archive this build can read.", file_path));
     }
+
     Ok(entries)
 }
 

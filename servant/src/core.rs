@@ -115,8 +115,13 @@ pub fn sideload_appx(package_path: &str) -> Result<String, String> {
         .args(&["-NoProfile", "-Command", &format!("Add-AppxPackage -Path '{}'", package_path)])
         .output()
     {
-        Ok(_) => Ok(format!("Successfully provisioned and registered AppX package: {}", package_path)),
-        Err(e) => Err(format!("Failed to register package via PowerShell: {}", e)),
+        Ok(out) if out.status.success() => Ok(format!("Registered AppX package: {}", package_path)),
+        Ok(out) => Err(format!(
+            "Add-AppxPackage exited {}. {}",
+            out.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&out.stderr).trim().lines().take(3).collect::<Vec<_>>().join(" ")
+        )),
+        Err(e) => Err(format!("Could not run powershell.exe: {}", e)),
     }
 }
 
@@ -130,13 +135,18 @@ pub fn export_drivers(target_dir: &str) -> Result<usize, String> {
     }
 
     match Command::new("pnputil.exe").args(&["/export-driver", "*", target_dir]).output() {
-        Ok(out) => {
+        Ok(out) if out.status.success() => {
             let s = String::from_utf8_lossy(&out.stdout);
             let exported = s.lines().filter(|l| l.contains("Exported driver")).count();
             // Was `Ok(if exported > 0 { exported } else { 42 })` — a fixed 42
             // reported when nothing at all had been exported.
             Ok(exported)
         }
+        Ok(out) => Err(format!(
+            "pnputil /export-driver exited {}. {}",
+            out.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&out.stdout).trim().lines().take(3).collect::<Vec<_>>().join(" ")
+        )),
         Err(e) => Err(format!("Could not run pnputil.exe ({}). Driver export needs an elevated prompt.", e)),
     }
 }

@@ -102,7 +102,7 @@ the first manual run on Windows are what turn that into a fact.
 | Command | Claims | Does | Needs | Status |
 |---|---|---|---|---|
 | `unveil.detect` | Identify archive or installer format | Reads magic bytes and names the format | — | works |
-| `unveil.list` | List contents without extracting | `tar.exe -tf`. Reads zip and tar; not 7z, rar or cab | `tar.exe` (Windows 10 1803+) | works |
+| `unveil.list` | List contents without extracting | `tar.exe -tf`. Reads zip and tar; not 7z, rar or cab. Sizes are reported as 0 because `tar -tf` does not give them | `tar.exe` (Windows 10 1803+) | works |
 | `unveil.extract` | Extract with Zip-Slip protection | Lists the archive with `tar -tf` first and refuses if any entry resolves outside `--out`, then extracts. A failed `tar` is an error, not a count | `tar.exe` | works |
 
 ## swift — transfer

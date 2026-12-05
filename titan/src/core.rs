@@ -190,11 +190,31 @@ pub fn set_power_plan(plan: &str) -> Result<String, String> {
                 let err = String::from_utf8_lossy(&out.stderr);
                 // Try importing Ultimate Performance scheme if it wasn't available
                 if plan.to_lowercase().contains("ultimate") {
-                    let _ = Command::new("powercfg.exe")
+                    // Ultimate Performance is hidden until it is duplicated, and
+                    // the duplicate only exists if that call worked. Both calls
+                    // used to be discarded and success announced regardless.
+                    let dup = Command::new("powercfg.exe")
                         .args(&["-duplicatescheme", "e9a42b02-d5df-448d-aa00-03f14749eb61"])
                         .output();
-                    let _ = Command::new("powercfg.exe").args(&["/setactive", guid]).output();
-                    Ok(format!("Imported and activated Ultimate Performance Scheme ({})", guid))
+                    if let Ok(o) = dup.as_ref() {
+                        if !o.status.success() {
+                            return Err(format!(
+                                "powercfg -duplicatescheme exited {}. Ultimate Performance needs an elevated prompt.",
+                                o.status.code().unwrap_or(-1)
+                            ));
+                        }
+                    }
+                    let active = Command::new("powercfg.exe").args(&["/setactive", guid]).output();
+                    match active {
+                        Ok(o) if o.status.success() => {
+                            Ok(format!("Imported and activated Ultimate Performance Scheme ({})", guid))
+                        }
+                        Ok(o) => Err(format!(
+                            "powercfg /setactive exited {}.",
+                            o.status.code().unwrap_or(-1)
+                        )),
+                        Err(e) => Err(format!("Could not run powercfg.exe: {}", e)),
+                    }
                 } else {
                     Err(format!("powercfg failed: {}", err.trim()))
                 }
@@ -273,10 +293,15 @@ pub fn apply_tweak(tweak_id: &str, enable: bool) -> Result<String, String> {
         "compact_os" => {
             let flag = if enable { "/CompactOS:always" } else { "/CompactOS:never" };
             match Command::new("compact.exe").arg(flag).output() {
-                Ok(out) => {
+                Ok(out) if out.status.success() => {
                     let s = String::from_utf8_lossy(&out.stdout);
-                    Ok(format!("CompactOS status: {}", s.trim()))
+                    Ok(format!("CompactOS: {}", s.trim()))
                 }
+                Ok(out) => Err(format!(
+                    "compact.exe {} exited {}. It needs an elevated prompt.",
+                    flag,
+                    out.status.code().unwrap_or(-1)
+                )),
                 Err(e) => Err(format!("Failed to execute compact.exe: {}", e)),
             }
         }
