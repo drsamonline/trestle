@@ -207,6 +207,26 @@ one-line closers that repeated the point, "honestly" as an intensifier, and a
 five-step instruction list in PLAN.md that had been written as a task brief and
 had gone stale. Every number and claim is unchanged.
 
+## 1.11.0 — 05/12/2026
+
+`uproot purge` deletes, carefully. That was the last command that refused for a
+reason other than "the work is genuinely not built".
+
+### Added — `uproot purge`
+
+It only removes paths that `scan_residue` reported, and only if they sit inside
+`%LOCALAPPDATA%`, `%APPDATA%` or `%PROGRAMDATA%` and are not the root folder
+itself. Anything else is listed under "refused" rather than deleted.
+
+It is a dry run unless `--yes` is passed. The GUI asks a Yes/No question naming
+the path count before it touches anything. Registry keys are reported and never
+removed: that needs elevation and a recursive delete, and neither is implemented,
+so the command says so instead of pretending.
+
+CI builds a fixture under `%LOCALAPPDATA%`, runs the purge without `--yes` and
+checks the file is still there, then runs it with `--yes` and checks the folder is
+gone.
+
 ## 1.10.0 — 05/12/2026
 
 `trestle doctor` reports what is missing before a command fails on it.

@@ -95,7 +95,7 @@ the first manual run on Windows are what turn that into a fact.
 |---|---|---|---|---|
 | `uproot.list` | Installed Win32 and UWP apps | Enumerates the three `Uninstall` registry roots | — | works |
 | `uproot.scan` | Scan filesystem and registry for residue | Checks four locations under `%LOCALAPPDATA%`, `%APPDATA%` and `%PROGRAMDATA%`, opens five registry keys and reports only the ones that exist, and walks the matches for a real byte total | — | works |
-| `uproot.purge` | Purge residue | **Nothing.** Returns "not implemented" | verified sweep, elevation | refuses |
+| `uproot.purge` | Purge residue | Deletes only the paths the scan verified, and only inside `%LOCALAPPDATA%`, `%APPDATA%` or `%PROGRAMDATA%`. Dry run unless `--yes`; the GUI asks first. Registry keys are reported, never removed | — | works |
 
 ## unveil — archives
 
@@ -134,9 +134,9 @@ the first manual run on Windows are what turn that into a fact.
 
 | Status | Commands |
 |---|---|
-| works | 27 |
+| works | 28 |
 | elevation | 16 |
 | partial | 0 |
 | static | 5 |
-| refuses | 2 |
+| refuses | 1 |
 | **total** | **50** |

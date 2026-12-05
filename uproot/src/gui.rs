@@ -254,12 +254,31 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                         match core::scan_residue(target.trim()) {
                             Ok(rep) => {
                                 append_log(EDIT_LOG, &format!("[*] Purging leftover remnants for '{}'...\r\n", rep.app_name));
-                                match core::purge_residue(&rep) {
-                                    Ok(count) => {
-                                        append_log(EDIT_LOG, &format!("[✓] Successfully purged {} leftover residue items for '{}'.\r\n", count, target.trim()));
-                                        set_statusbar_text(STATUSBAR, &format!("Purged {} residual items for {}", count, target.trim()));
+                                // Deleting from a button press needs a confirmation
+                                // the user has actually read.
+                                let question = to_wide(&format!(
+                                    "Delete {} path(s) for '{}'?\n\nThis cannot be undone.",
+                                    rep.file_paths.len(), rep.app_name));
+                                let caption = to_wide("uproot - confirm purge");
+                                let answer = MessageBoxW(
+                                    hwnd, question.as_ptr(), caption.as_ptr(),
+                                    0x00000004 | 0x00000020, // MB_YESNO | MB_ICONQUESTION
+                                );
+                                if answer != 6 {
+                                    append_log(EDIT_LOG, "[*] Purge cancelled.\r\n");
+                                    return 0;
+                                }
+                                match core::purge_residue(&rep, true) {
+                                    Ok(r) => {
+                                        append_log(EDIT_LOG, &format!(
+                                            "[OK] Removed {} path(s), {:.1} KB freed.\r\n",
+                                            r.paths_removed.len(), r.bytes_removed as f64 / 1024.0));
+                                        for p in &r.refused {
+                                            append_log(EDIT_LOG, &format!("[!] refused: {}\r\n", p));
+                                        }
+                                        set_statusbar_text(STATUSBAR, &format!("Purged {} path(s)", r.paths_removed.len()));
                                     }
-                                    Err(e) => append_log(EDIT_LOG, &format!("[!] Purge error: {}\r\n", e)),
+                                    Err(e) => append_log(EDIT_LOG, &format!("[!] Purge failed: {}\r\n", e)),
                                 }
                             }
                             Err(e) => append_log(EDIT_LOG, &format!("[!] Error: {}\r\n", e)),

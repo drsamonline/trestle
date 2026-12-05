@@ -206,12 +206,88 @@ pub fn scan_residue(app_name: &str) -> Result<ResidueReport, String> {
     })
 }
 
-pub fn purge_residue(rep: &ResidueReport) -> Result<usize, String> {
-    // Deleting is not implemented. This used to return the number of planned
-    // items as if it had removed them, so the CLI reported N residues purged
-    // while touching nothing. Removing registry keys also needs elevation.
-    let _ = rep;
-    Err("Not implemented: nothing was deleted. Removing residue needs a verified \
-         file and registry sweep plus elevation; this crate has neither yet."
-        .into())
+/// What a purge would do, or did.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PurgeReport {
+    pub app_name: String,
+    pub dry_run: bool,
+    pub paths_removed: Vec<String>,
+    pub bytes_removed: u64,
+    pub registry_keys_kept: Vec<String>,
+    pub refused: Vec<String>,
+}
+
+/// True when a path is safe to delete: inside one of the per-user or shared
+/// application-data folders, and not the folder itself.
+///
+/// `scan_residue` only reports paths that exist, but "exists" is not "is
+/// residue". This is the second gate, and it is deliberately narrow — anything
+/// outside these three roots is refused rather than deleted.
+fn is_deletable(path: &Path) -> bool {
+    let env = |k: &str| std::env::var(k).unwrap_or_default().to_lowercase();
+    let roots: Vec<String> = [
+        env("LOCALAPPDATA"),
+        env("APPDATA"),
+        env("PROGRAMDATA"),
+    ]
+    .into_iter()
+    .filter(|r| !r.is_empty())
+    .collect();
+
+    let candidate = path.to_string_lossy().to_lowercase();
+    if candidate.trim_end_matches('\\').is_empty() {
+        return false;
+    }
+    roots.iter().any(|root| {
+        let root = root.trim_end_matches('\\');
+        candidate.starts_with(root) && candidate.trim_end_matches('\\') != root
+    })
+}
+
+/// Remove the residue a scan found.
+///
+/// Dry by default. Without `confirmed` it reports exactly what it would remove
+/// and touches nothing, because an uninstaller that deletes on the first
+/// keystroke is the last tool anyone should trust.
+///
+/// Registry keys are reported but never removed: that needs elevation and a
+/// recursive delete, and neither is implemented.
+pub fn purge_residue(rep: &ResidueReport, confirmed: bool) -> Result<PurgeReport, String> {
+    let mut report = PurgeReport {
+        app_name: rep.app_name.clone(),
+        dry_run: !confirmed,
+        paths_removed: Vec::new(),
+        bytes_removed: 0,
+        registry_keys_kept: rep.registry_keys.clone(),
+        refused: Vec::new(),
+    };
+
+    for path in &rep.file_paths {
+        let p = Path::new(path);
+        if !is_deletable(p) {
+            report.refused.push(path.clone());
+            continue;
+        }
+        if !confirmed {
+            report.bytes_removed += if p.is_dir() { dir_size(p) } else { std::fs::metadata(p).map(|m| m.len()).unwrap_or(0) };
+            report.paths_removed.push(path.clone());
+            continue;
+        }
+
+        let size = if p.is_dir() { dir_size(p) } else { std::fs::metadata(p).map(|m| m.len()).unwrap_or(0) };
+        let result = if p.is_dir() {
+            std::fs::remove_dir_all(p)
+        } else {
+            std::fs::remove_file(p)
+        };
+        match result {
+            Ok(()) => {
+                report.bytes_removed += size;
+                report.paths_removed.push(path.clone());
+            }
+            Err(e) => report.refused.push(format!("{} ({})", path, e)),
+        }
+    }
+
+    Ok(report)
 }

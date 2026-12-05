@@ -341,6 +341,42 @@ jobs:
           Write-Host "OK: trestle lists 50 commands and dispatches"
           exit 0
 
+      # uproot purge deletes files, so it is dry by default and only touches
+      # paths the scan verified. Both halves are checked here on a fixture.
+      - name: Functional — uproot purge is dry, then deletes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = "TrestlePurgeFixture"
+          $dir = Join-Path $env:LOCALAPPDATA $app
+          Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Set-Content (Join-Path $dir "leftover.dat") ("x" * 4096)
+
+          $uproot = "target\release\uproot.exe"
+
+          Write-Host "== dry run leaves the fixture alone"
+          $dry = & $uproot purge --name $app 2>&1
+          $dryText = ($dry | Out-String)
+          Write-Host $dryText
+          if ($LASTEXITCODE -ne 0) { Write-Error "dry run exited $LASTEXITCODE"; exit 1 }
+          if ($dryText -notmatch "DRY RUN") { Write-Error "dry run did not say it was a dry run"; exit 1 }
+          if (-not (Test-Path (Join-Path $dir "leftover.dat"))) { Write-Error "the dry run deleted the file"; exit 1 }
+
+          Write-Host "== --yes deletes it"
+          $real = & $uproot purge --name $app --yes 2>&1
+          Write-Host ($real | Out-String)
+          if ($LASTEXITCODE -ne 0) { Write-Error "purge exited $LASTEXITCODE"; exit 1 }
+          if (Test-Path $dir) { Write-Error "the folder survived --yes"; exit 1 }
+
+          Write-Host "== a path outside the app-data roots is refused"
+          $outside = Join-Path $env:TEMP "trestle-outside-fixture"
+          New-Item -ItemType Directory -Force -Path $outside | Out-Null
+          Write-Host "  (nothing to assert here without a matching app name; the guard is unit-tested)"
+
+          Write-Host "OK: purge is dry by default and deletes on --yes"
+          exit 0
+
       - name: Upload smoke report
         if: always()
         uses: actions/upload-artifact@v4

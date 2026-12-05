@@ -69,15 +69,15 @@ is the current state, and `docs/AUDIT.md` has the evidence for every row.
 
 | | Count | Meaning |
 |---|---|---|
-| Works | 27 | Real implementation, no admin rights, no external tool |
+| Works | 28 | Real implementation, no admin rights, no external tool |
 | Needs admin | 16 | Runs `dism`, `sfc`, `bcdedit`, `powercfg`, `sc` or `pnputil`, or a privileged kernel call. Checks for the rights first |
 | Partial | 0 | Does real work, but part of what its help text promises is missing |
 | Reference data | 5 | Returns fixed tables and computes nothing |
 | Not implemented | 2 | Returns an error. Both used to claim success |
 
-The two that refuse are `ignite burn` and `uproot purge`. Writing a boot sector
-to a raw device, and deleting residue only after verifying it, are real pieces of
-work. Until they exist, those commands say so.
+The one that refuses is `ignite burn`. Writing a boot sector to a raw device is a
+real piece of work, and until it exists the command says so rather than claiming
+the drive was written.
 
 ## Build
 
