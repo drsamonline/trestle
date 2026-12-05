@@ -329,7 +329,10 @@ jobs:
           $docText = ($doc | Out-String)
           $doc | ForEach-Object { Write-Host "  | $_" }
           if ($LASTEXITCODE -ne 0) { Write-Error "doctor reported an essential failure"; exit 1 }
-          if ($docText -notmatch "tool binaries\s+ok") { Write-Error "doctor did not confirm the tool binaries"; exit 1 }
+          # The line reads "ok  tool binaries  all 12 beside <path>"; match the
+          # detail, which is unambiguous, rather than the column order.
+          if ($docText -notmatch "all 12 beside") { Write-Error "doctor did not confirm the tool binaries"; exit 1 }
+          if ($docText -notmatch "Nothing essential is missing") { Write-Error "doctor did not conclude"; exit 1 }
 
           Write-Host "  an unknown tool is refused:"
           & target\release\trestle.exe notatool 2>$null
