@@ -63,6 +63,7 @@ jobs:
             Copy-Item "target\release\$s.exe"     "$stage\" -ErrorAction Stop
             Copy-Item "target\release\$s-gui.exe" "$stage\" -ErrorAction Stop
             Copy-Item "target\release\trestle.exe" "$stage\" -ErrorAction Stop
+            Copy-Item "target\release\trestle-gui.exe" "$stage\" -ErrorAction Stop
             Copy-Item LICENSE, NOTICE, DISCLAIMER.md "$stage\"
             if ($s -eq "vanish") {
               Copy-Item databases\README.md "$stage\README-databases.md"

@@ -106,6 +106,10 @@ the arguments through untouched and returns its exit code. Every tool still runs
 on its own — `trim status` works exactly as `trestle trim status` — so nothing
 depends on the launcher.
 
+`trestle-gui.exe` is the same thing as a window: twelve buttons that open each
+tool, a Doctor button, and a log of what was launched. Each tool keeps its own
+window and its own process.
+
 ```
 trestle                     the twelve tools
 trestle ops                 every command, with its state

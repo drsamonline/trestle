@@ -207,6 +207,35 @@ one-line closers that repeated the point, "honestly" as an intensifier, and a
 five-step instruction list in PLAN.md that had been written as a task brief and
 had gone stale. Every number and claim is unchanged.
 
+## 1.12.0 — 05/12/2026
+
+A window over the twelve tools.
+
+### Added — `trestle-gui`
+
+One window with a button per tool, a Doctor button and a log. Each button starts
+that tool's own GUI, in its own process — a crash in one does not take the rest
+down, and nothing about a tool's layout depends on this window.
+
+Doctor runs `trestle.exe doctor` and prints what it says, so the window and the
+command line cannot report different things about the same machine.
+
+It uses the shared theme, the DPI scaling and `run_message_loop` like the other
+twelve, so Tab moves between the buttons and the log.
+
+### Changed
+
+- CI builds 26 binaries and opens 13 GUI windows: the twelve tools and the
+  launcher.
+- Releases put `trestle.exe` and `trestle-gui.exe` in every zip.
+
+### Not done
+
+The tool windows are not embedded in the shell. `SetParent` would give a genuinely
+single-window app, and it would also make every tool's layout depend on the
+shell's window size. That is a separate change with a different failure mode, and
+it is recorded in `docs/PLAN.md` rather than half-built here.
+
 ## 1.11.0 — 05/12/2026
 
 `uproot purge` deletes, carefully. That was the last command that refused for a

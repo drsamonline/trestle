@@ -121,6 +121,14 @@ and `scripts/audit_claims.py` checks the manifest instead of parsing twelve
 
 ## Phase 4 — The desktop app
 
+**Started in 1.12.0.** `trestle-gui` is a launcher: one window, twelve buttons,
+Doctor, and a log. Each tool keeps its own window and process, so one crashing
+does not take the rest with it. Embedding the tool windows in a single shell via
+`SetParent` is the next step and a different risk — it makes every tool's layout
+depend on the shell's.
+
+The original sketch of this phase follows.
+
 Twelve Win32 GUIs that each reimplement a list view, a log pane and a status bar
 become one shell with a tool rail.
 

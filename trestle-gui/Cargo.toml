@@ -1,0 +1,16 @@
+[package]
+name = "trestle-gui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The launcher: one window listing the twelve tools, with a doctor check and a log."
+
+[[bin]]
+name = "trestle-gui"
+path = "src/main.rs"
+
+[dependencies]
+common_ui.workspace = true

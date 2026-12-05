@@ -277,7 +277,7 @@ jobs:
         shell: pwsh
         run: |
           $tools = @("frame","ignite","medix","purge","servant","sonar",
-                     "swift","titan","trim","unveil","uproot","vanish")
+                     "swift","titan","trim","unveil","uproot","vanish","trestle")
           $failed = @()
           foreach ($t in $tools) {
             $env:Name = $t.ToUpper() + "_TEST_MODE"
@@ -295,7 +295,7 @@ jobs:
             Remove-Item -Path "env:$($t.ToUpper())_TEST_MODE" -ErrorAction SilentlyContinue
           }
           if ($failed) { Write-Error "GUI smoke failed: $($failed -join ', ')"; exit 1 }
-          Write-Host "OK: 12 GUI binaries created their windows"
+          Write-Host "OK: 13 GUI binaries created their windows"
 
       # trestle is a dispatcher: it finds the tool binary beside it and passes
       # the arguments through. This proves both halves — the manifest and the
