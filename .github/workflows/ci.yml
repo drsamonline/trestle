@@ -254,7 +254,7 @@ jobs:
           Write-Host "  $db  $([math]::Round($size/1KB)) KB  $entries sections"
           if ($size -lt 50000) { Write-Error "file is suspiciously small ($size bytes)"; exit 1 }
           if ($entries -lt 500) { Write-Error "only $entries sections; the rule set has thousands"; exit 1 }
-          $head = Get-Content $db -TotalCount 8 -Raw
+          $head = (Get-Content $db -TotalCount 8) -join "`n"
           if ($head -notmatch "CC-BY-SA") { Write-Error "header lost its licence line"; exit 1 }
           Write-Host "OK: rule set fetched, $entries sections"
           exit 0

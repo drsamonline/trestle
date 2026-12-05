@@ -1122,9 +1122,10 @@ pub fn update_databases(include_aggressive: bool) -> Result<Vec<DatabaseUpdate>,
 
         download_with_powershell(url, &staging)?;
 
-        let head = fs::read_to_string(&staging).unwrap_or_default();
-        let head = head.chars().take(4000).collect::<String>();
-        if !head.contains("CC-BY-SA") {
+        let text = fs::read_to_string(&staging).unwrap_or_default();
+        // Check the licence header near the top, count sections across the whole
+        // file. Counting only the head reported 8 entries for a 4,000-entry set.
+        if !text.chars().take(4000).collect::<String>().contains("CC-BY-SA") {
             let _ = fs::remove_file(&staging);
             return Err(format!(
                 "{} did not look like the Winapp2 database (no CC-BY-SA header). \
@@ -1133,7 +1134,7 @@ pub fn update_databases(include_aggressive: bool) -> Result<Vec<DatabaseUpdate>,
             ));
         }
 
-        let entries = head.lines().filter(|l| l.trim_start().starts_with('[')).count();
+        let entries = text.lines().filter(|l| l.trim_start().starts_with('[')).count();
         let bytes = fs::metadata(&staging).map(|m| m.len()).unwrap_or(0);
 
         fs::rename(&staging, &target)
