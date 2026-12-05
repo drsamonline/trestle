@@ -2,6 +2,17 @@
 
 All notable changes to this project. Dates are dd/mm/yyyy.
 
+## Unreleased
+
+### Added
+
+- **Support block**, matching the pattern the other drsamonline repositories use:
+  `<!-- support:sweep -->` plus a table in `README.md`, and a Support section on
+  the landing page with the UPI QR, GitHub Sponsors, Ko-fi, PayPal, the book
+  store, the project index and email. The QR is `docs/assets/upi-qr.svg`.
+- The landing page's install panel said 14 commands need an admin prompt; it is
+  16 since `trim standby` and `trim cache` were implemented. Corrected.
+
 ## 1.2.1 — 05/12/2026
 
 A patch release for the compile error in 1.2.0, plus the first functional test in
