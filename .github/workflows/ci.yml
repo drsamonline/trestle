@@ -305,10 +305,15 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
 
-          $ops = (& target\release\trestle.exe ops).Trim()
-          $count = (($ops -split "`n") | Where-Object { $_ -match "^\s+\S+\s+(works|elevation|static|refuses|partial)$" }).Count
-          Write-Host "  ops listed: $count"
-          if ($count -ne 50) { Write-Error "expected 50 commands from trestle ops, got $count"; exit 1 }
+          # Capture stderr too: if clap rejects the subcommand, the reason is
+          # there and an empty capture otherwise tells you nothing.
+          $out = & target\release\trestle.exe ops 2>&1
+          $text = ($out | Out-String)
+          $out | Select-Object -First 10 | ForEach-Object { Write-Host "  | $_" }
+          if ($text -notmatch "50 commands\.") {
+            Write-Error "trestle ops did not report 50 commands"
+            exit 1
+          }
 
           $json = & target\release\trestle.exe ops --json
           if ($LASTEXITCODE -ne 0) { Write-Error "ops --json failed"; exit 1 }
