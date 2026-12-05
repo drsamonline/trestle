@@ -557,3 +557,57 @@ mod tests {
         assert_eq!(format!("{:016x}", hash), "e71fa2190541574b");
     }
 }
+
+#[cfg(test)]
+mod needs_copy_tests {
+    use super::*;
+    use std::fs;
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("trestle-needs-copy-{}", name));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_missing_target_is_copied_in_every_mode() {
+        let dir = scratch("missing");
+        let src = dir.join("src.txt");
+        fs::write(&src, b"hello").unwrap();
+        let target = dir.join("nope.txt");
+
+        assert!(needs_copy(&src, &target, "update").unwrap());
+        assert!(needs_copy(&src, &target, "sync").unwrap());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_identical_file_created_after_the_source_is_left_alone() {
+        let dir = scratch("identical");
+        let src = dir.join("src.txt");
+        fs::write(&src, b"hello").unwrap();
+        let target = dir.join("dst.txt");
+        fs::write(&target, b"hello").unwrap();
+
+        // The copy is newer and the same size: nothing to do, either mode.
+        assert!(!needs_copy(&src, &target, "update").unwrap());
+        assert!(!needs_copy(&src, &target, "sync").unwrap());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_different_size_is_picked_up_by_sync_but_not_by_update() {
+        let dir = scratch("size");
+        let src = dir.join("src.txt");
+        fs::write(&src, b"hello world").unwrap();
+        let target = dir.join("dst.txt");
+        fs::write(&target, b"hi").unwrap();
+
+        // Different size: sync copies. update only copies what is newer at the
+        // source, and this target was written after it.
+        assert!(needs_copy(&src, &target, "sync").unwrap());
+        assert!(!needs_copy(&src, &target, "update").unwrap());
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

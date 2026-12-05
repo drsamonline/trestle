@@ -313,3 +313,52 @@ fn main() {
 
     std::process::exit(code);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_manifest_has_fifty_commands() {
+        // `trestle ops` is only useful if it agrees with the matrix. If the
+        // table format changes, this fails instead of the command silently
+        // printing nothing.
+        let ops = parse_ops();
+        assert_eq!(ops.len(), 50, "expected 50 commands, parsed {}", ops.len());
+    }
+
+    #[test]
+    fn every_tool_appears() {
+        let ops = parse_ops();
+        for tool in TOOLS {
+            assert!(
+                ops.iter().any(|o| o.tool == tool),
+                "{} has no commands in the manifest",
+                tool
+            );
+        }
+    }
+
+    #[test]
+    fn only_the_five_known_states_appear() {
+        for op in parse_ops() {
+            assert!(
+                matches!(op.state.as_str(), "works" | "elevation" | "partial" | "static" | "refuses"),
+                "{} {} has an unknown state: {}",
+                op.tool,
+                op.command,
+                op.state
+            );
+        }
+    }
+
+    #[test]
+    fn the_refusing_commands_are_known() {
+        let refusing: Vec<String> = parse_ops()
+            .into_iter()
+            .filter(|o| o.state == "refuses")
+            .map(|o| format!("{}.{}", o.tool, o.command))
+            .collect();
+        assert_eq!(refusing, vec!["ignite.burn".to_string()]);
+    }
+}
