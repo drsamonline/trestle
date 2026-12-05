@@ -2,6 +2,35 @@
 
 All notable changes to this project. Dates are dd/mm/yyyy.
 
+## 1.2.1 — 05/12/2026
+
+A patch release for the compile error in 1.2.0, plus the first functional test in
+CI.
+
+### Fixed
+
+- `swift/src/core.rs` used `dst.display()` in the directory branch of
+  `copy_files`, where `dst` is a `&str`; only `dst_root` is a `Path`. Caught by CI
+  on the first run of 1.2.0 — the build environment here has no Rust toolchain, so
+  CI is the only place this could have been caught.
+
+### Added — CI proves the copy code works
+
+`ci.yml` now runs a functional step after the build. It builds a nested fixture,
+copies it with `--verify`, and asserts:
+
+- all three files, including `a\b\three.txt`, arrived with the right contents
+- `sync --mode diff` on the identical tree reports `0 of 3 files would be copied`
+  and changes nothing
+- `sync --mode update` copies a file that is newer at the source, and only that one
+- an unknown mode exits non-zero
+- FNV-1a is identical across a copy and labelled `fnv1a64:<16 hex>`
+- `--algo sha256` is refused rather than answered with an FNV value
+
+Two bugs in the test itself were found and fixed the same way it catches code
+bugs: comparing printed lines instead of digests, and letting the deliberate
+`sha256` refusal leak its exit code into the step.
+
 ## 1.2.0 — 05/12/2026
 
 Four of the nine `partial` commands become real, and the two that refused for a
