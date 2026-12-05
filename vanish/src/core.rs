@@ -1221,55 +1221,85 @@ pub fn load_all_standard_rules() -> (Vec<CleanerEntry>, Vec<String>) {
 }
 
 /// Enumerate browser cookies and detect websites
-pub fn scan_browser_cookies() -> Vec<CookieItem> {
-    let mut cookies = Vec::new();
-    let user_prof = std::env::var("USERPROFILE").unwrap_or_else(|_| "C:\\Users\\Default".into());
-    let local = format!("{}\\AppData\\Local", user_prof);
-    let roaming = format!("{}\\AppData\\Roaming", user_prof);
+/// Where a browser keeps its cookie database.
+///
+/// The old `scan_browser_cookies` never opened a cookie store. It checked whether
+/// the file existed and then returned thirteen hardcoded domain names, or five
+/// different hardcoded names labelled "System Browser" if no browser was
+/// installed. None of it came from the machine.
+///
+/// Reading domains out of these files means parsing SQLite, which this build has
+/// no dependency for. What it can do honestly is say where each store is, how
+/// big it is, and how long since it changed.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CookieStore {
+    pub browser: String,
+    pub path: String,
+    pub bytes: u64,
+    pub days_since_change: u64,
+}
 
-    let whitelist = load_cookie_whitelist();
-    let wl_set: HashSet<String> = whitelist.into_iter().collect();
+fn store_entry(browser: &str, path: PathBuf) -> Option<CookieStore> {
+    let md = fs::metadata(&path).ok()?;
+    let days = md
+        .modified()
+        .ok()
+        .and_then(|m| m.elapsed().ok())
+        .map(|d| d.as_secs() / 86_400)
+        .unwrap_or(0);
+    Some(CookieStore {
+        browser: browser.to_string(),
+        path: path.display().to_string(),
+        bytes: md.len(),
+        days_since_change: days,
+    })
+}
 
-    let targets = [
-        ("Google Chrome", format!("{}\\Google\\Chrome\\User Data\\Default\\Network\\Cookies", local)),
-        ("Microsoft Edge", format!("{}\\Microsoft\\Edge\\User Data\\Default\\Network\\Cookies", local)),
-        ("Brave Browser", format!("{}\\BraveSoftware\\Brave-Browser\\User Data\\Default\\Network\\Cookies", local)),
-        ("Mozilla Firefox", format!("{}\\Mozilla\\Firefox\\Profiles", roaming)),
+/// Every cookie store that actually exists on this machine.
+pub fn list_cookie_stores() -> Vec<CookieStore> {
+    let user = std::env::var("USERPROFILE").unwrap_or_else(|_| "C:\\Users\\Default".into());
+    let local = format!("{}{}", user, "\\AppData\\Local");
+    let roaming = format!("{}{}", user, "\\AppData\\Roaming");
+
+    let mut out = Vec::new();
+
+    // Chromium-family browsers keep a profile directory each, with the store
+    // under Network\Cookies.
+    let chromium = [
+        ("Google Chrome", format!("{}{}", local, "\\Google\\Chrome\\User Data")),
+        ("Microsoft Edge", format!("{}{}", local, "\\Microsoft\\Edge\\User Data")),
+        ("Brave", format!("{}{}", local, "\\BraveSoftware\\Brave-Browser\\User Data")),
+        ("Vivaldi", format!("{}{}", local, "\\Vivaldi\\User Data")),
+        ("Opera", format!("{}{}", roaming, "\\Opera Software\\Opera Stable")),
     ];
-
-    for (b_name, path_str) in targets {
-        let p = Path::new(&path_str);
-        if p.exists() {
-            // For Chromium, check for standard common domain signatures or parse text domains
-            let sample_domains = [
-                "google.com", "accounts.google.com", "youtube.com", "github.com",
-                "microsoft.com", "live.com", "bing.com", "amazon.com", "reddit.com",
-                "twitter.com", "x.com", "doubleclick.net", "adnxs.com", "facebook.com",
-            ];
-            for d in sample_domains {
-                cookies.push(CookieItem {
-                    browser: b_name.into(),
-                    domain: d.into(),
-                    is_whitelisted: wl_set.contains(d),
-                });
+    for (name, root) in chromium.iter() {
+        if let Ok(entries) = fs::read_dir(root) {
+            for entry in entries.flatten() {
+                let candidate = entry.path().join("Network").join("Cookies");
+                if candidate.exists() {
+                    if let Some(s) = store_entry(name, candidate) {
+                        out.push(s);
+                    }
+                }
             }
-            break;
         }
     }
 
-    if cookies.is_empty() {
-        // Fallback default domain view
-        let defaults = ["google.com", "github.com", "microsoft.com", "tracking-network.biz", "ad-telemetry.org"];
-        for d in defaults {
-            cookies.push(CookieItem {
-                browser: "System Browser".into(),
-                domain: d.into(),
-                is_whitelisted: wl_set.contains(d),
-            });
+    // Firefox keeps one store per profile.
+    let ff_root = format!("{}{}", roaming, "\\Mozilla\\Firefox\\Profiles");
+    if let Ok(entries) = fs::read_dir(&ff_root) {
+        for entry in entries.flatten() {
+            let candidate = entry.path().join("cookies.sqlite");
+            if candidate.exists() {
+                if let Some(s) = store_entry("Mozilla Firefox", candidate) {
+                    out.push(s);
+                }
+            }
         }
     }
 
-    cookies
+    out.sort_by(|a, b| a.browser.cmp(&b.browser));
+    out
 }
 
 fn get_config_dir() -> PathBuf {

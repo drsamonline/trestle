@@ -372,13 +372,20 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                     }
                 }
                 ID_BTN_COOKIES | ID_MENU_COOKIES => {
-                    let cookies = core::scan_browser_cookies();
-                    append_log(EDIT_LOG, "=== BROWSER COOKIES & WHITELIST TELEMETRY ===\r\n");
-                    for c in &cookies {
-                        let status = if c.is_whitelisted { "PRESERVED" } else { "PURGEABLE" };
-                        append_log(EDIT_LOG, &format!(" [{}] {:<25} -> {}\r\n", c.browser, c.domain, status));
+                    let stores = core::list_cookie_stores();
+                    let whitelist = core::load_cookie_whitelist();
+                    append_log(EDIT_LOG, "=== BROWSER COOKIE STORES ON THIS MACHINE ===\r\n");
+                    if stores.is_empty() {
+                        append_log(EDIT_LOG, " [!] No Chrome, Edge, Brave, Vivaldi, Opera or Firefox store found.\r\n");
                     }
-                    set_statusbar_text(STATUSBAR, &format!("Loaded {} browser cookies (whitelist preserved)", cookies.len()));
+                    for s in &stores {
+                        append_log(EDIT_LOG, &format!(
+                            " [{:<16}] {:>7.1} MB  changed {} days ago\r\n     {}\r\n",
+                            s.browser, s.bytes as f64 / (1024.0 * 1024.0), s.days_since_change, s.path));
+                    }
+                    append_log(EDIT_LOG, &format!("[*] Preserve whitelist: {} domain(s).\r\n", whitelist.len()));
+                    append_log(EDIT_LOG, "[*] Reading the domains inside a store needs SQLite, which this build does not link. Deleting cookies is not implemented.\r\n");
+                    set_statusbar_text(STATUSBAR, &format!("{} cookie store(s) found | {} whitelisted", stores.len(), whitelist.len()));
                 }
                 ID_BTN_CUSTOM | ID_MENU_IMPORT | IDM_FILE_OPEN => {
                     if let Some(path) = open_file_dialog(hwnd, "Winapp2 INI Files (*.ini)|*.ini|All Files (*.*)|*.*", "Select Custom Cleaning Rules") {

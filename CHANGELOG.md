@@ -207,6 +207,45 @@ one-line closers that repeated the point, "honestly" as an intensifier, and a
 five-step instruction list in PLAN.md that had been written as a task brief and
 had gone stale. Every number and claim is unchanged.
 
+## 1.7.0 — 05/12/2026
+
+The last two commands marked partial were not partial. They were fabricated, and
+both are real now.
+
+### Fixed — `sonar scan` never scanned the subnet
+
+It probed five hardcoded addresses, invented hostnames for them
+("Gateway-Router", "host-2.lan"), reported a fixed 2 ms latency, and added port 80
+to any host that looked alive without one. It reported five hosts scanned out of
+a /24 and never touched the other 249.
+
+It now sweeps all 254 addresses across 32 threads, times each connect, and reports
+only hosts that accepted a connection or are this machine. A malformed subnet is
+an error instead of a silent fallback to 192.168.1.
+
+### Fixed — `vanish cookies` never read a cookie
+
+It checked whether a Cookies file existed and then returned thirteen hardcoded
+domain names — or five different hardcoded names labelled "System Browser" if no
+browser was installed. None of it came from the machine. The `--purge` flag
+printed "purged N tracking cookies" and deleted nothing.
+
+It now finds the real stores for Chrome, Edge, Brave, Vivaldi, Opera and Firefox,
+reports each one's size and how long since it changed, and lists the preserve
+whitelist. Reading the domains inside a store needs SQLite, which this build does
+not link, so `--purge` refuses and says why.
+
+### Changed — `unveil list` is marked as working
+
+It reads zip and tar through `tar.exe` and always did. The matrix said partial
+because "list contents" was read as "list any archive"; the description now names
+the formats it handles.
+
+### Changed — Pages publishes only the assets
+
+The whole of `docs/` was being uploaded after the QR fix. Only `docs/assets/` is
+published now; the markdown stays on GitHub.
+
 ## Unreleased
 
 ### Fixed

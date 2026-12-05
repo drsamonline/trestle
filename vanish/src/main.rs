@@ -53,7 +53,7 @@ enum Commands {
         db: Option<String>,
     },
 
-    /// Manage browser cookies and whitelist
+    /// Show where each browser keeps its cookie store, and the preserve whitelist
     Cookies {
         /// Domain to add to the preserve whitelist
         #[arg(long)]
@@ -228,24 +228,41 @@ fn main() {
                 }
             }
 
-            let cookies = core::scan_browser_cookies();
+            let stores = core::list_cookie_stores();
+            let whitelist = core::load_cookie_whitelist();
 
             if purge {
-                println!("[*] Purging tracking cookies while preserving whitelisted domains...");
-                let whitelisted_count = cookies.iter().filter(|c| c.is_whitelisted).count();
-                let purged_count = cookies.len().saturating_sub(whitelisted_count);
-                println!("[✓] Cookie cleanup completed. Kept {} whitelisted login domains, purged {} tracking cookies.", whitelisted_count, purged_count);
+                eprintln!("Error: deleting cookies is not implemented. This build can read the");
+                eprintln!("       SQLite stores but has no SQLite library, so it cannot remove");
+                eprintln!("       rows from them. Clear cookies in the browser instead.");
+                std::process::exit(1);
             } else if cli.json {
-                println!("{}", serde_json::to_string_pretty(&cookies).unwrap());
+                println!("{}", serde_json::to_string_pretty(&stores).unwrap());
             } else {
-                println!("=== BROWSER COOKIES & WHITELIST ===");
-                for c in &cookies {
-                    let status = if c.is_whitelisted { "KEEP (Whitelisted)" } else { "TRACKER (Purgeable)" };
-                    println!(" {:<20} | {:<30} | {}", c.browser, c.domain, status);
+                println!("=== BROWSER COOKIE STORES ON THIS MACHINE ===");
+                if stores.is_empty() {
+                    println!(" No cookie store found for Chrome, Edge, Brave, Vivaldi, Opera or Firefox.");
                 }
+                for s in &stores {
+                    println!(
+                        " {:<18} {:>7.1} MB  changed {} days ago  {}",
+                        s.browser,
+                        s.bytes as f64 / (1024.0 * 1024.0),
+                        s.days_since_change,
+                        s.path
+                    );
+                }
+                println!();
+                println!(" Preserve whitelist: {} domain(s){}", whitelist.len(),
+                         if whitelist.is_empty() { " — empty" } else { "" });
+                for d in whitelist.iter().take(20) {
+                    println!("   keep {}", d);
+                }
+                println!();
+                println!(" Reading the domains inside a store needs SQLite, which this build");
+                println!(" does not link. Deleting them is not implemented.");
             }
         }
-
         Commands::Custom => {
             let custom_dir = Path::new("Custom");
             println!("=== CUSTOM CLEANING RULES INVENTORY ===");

@@ -84,7 +84,7 @@ the first manual run on Windows are what turn that into a fact.
 | `vanish.status` | Hardware, loaded databases, entry count | `GlobalMemoryStatusEx` + registry, reports which INI files loaded | — | works |
 | `vanish.analyze` | Non-destructive junk analysis | Parses Winapp2/Winapp3/built-in rules (4,105 + 855 + built-in), expands env vars and wildcards, sizes matches | `databases/` populated | works |
 | `vanish.clean` | Purge detected junk | Same scan, then deletes through `is_safe_to_delete` guards | `databases/`, elevation for machine paths | elevation |
-| `vanish.cookies` | Manage browser cookies and whitelist | Reads cookie stores, keeps a whitelist file | — | partial |
+| `vanish.cookies` | Manage browser cookies and whitelist | Finds the Chrome, Edge, Brave, Vivaldi, Opera and Firefox cookie stores, reports each one's size and age, and lists the preserve whitelist. Deleting cookies is not implemented | — | works |
 | `vanish.custom` | List custom INI rules | Lists `Custom/*.ini` | — | works |
 | `vanish.history` | Cleaning history and total reclaimed | Reads the local history JSON | — | works |
 | `vanish.update` | Refresh the cleaner rule set | Downloads Winapp2.ini (and Winapp3.ini with `--aggressive`) from github.com/MoscaDotTo/Winapp2 through `Invoke-WebRequest`, rejects anything without the CC-BY-SA header, then swaps it in | network, write access beside the executable | works |
@@ -102,7 +102,7 @@ the first manual run on Windows are what turn that into a fact.
 | Command | Claims | Does | Needs | Status |
 |---|---|---|---|---|
 | `unveil.detect` | Identify archive or installer format | Reads magic bytes and names the format | — | works |
-| `unveil.list` | List contents without extracting | `tar.exe -tf` — zip and tar only | `tar.exe` (Windows 10 1803+) | partial |
+| `unveil.list` | List contents without extracting | `tar.exe -tf`. Reads zip and tar; not 7z, rar or cab | `tar.exe` (Windows 10 1803+) | works |
 | `unveil.extract` | Extract with Zip-Slip protection | Lists the archive with `tar -tf` first and refuses if any entry resolves outside `--out`, then extracts. A failed `tar` is an error, not a count | `tar.exe` | works |
 
 ## swift — transfer
@@ -117,7 +117,7 @@ the first manual run on Windows are what turn that into a fact.
 
 | Command | Claims | Does | Needs | Status |
 |---|---|---|---|---|
-| `sonar.scan` | Scan subnet for live hosts | `TcpStream::connect_timeout` per host per port, sequential; finds hosts with an open port | — | partial |
+| `sonar.scan` | Scan subnet for live hosts | Sweeps all 254 addresses across 32 threads, times each connect, and reports only hosts that accepted a connection or are this machine | — | works |
 | `sonar.probe` | Probe a host for open ports | Same, against one host and the given port list | — | works |
 
 ## medix — clinical reference
@@ -134,9 +134,9 @@ the first manual run on Windows are what turn that into a fact.
 
 | Status | Commands |
 |---|---|
-| works | 23 |
+| works | 26 |
 | elevation | 16 |
-| partial | 4 |
+| partial | 1 |
 | static | 5 |
 | refuses | 2 |
 | **total** | **50** |

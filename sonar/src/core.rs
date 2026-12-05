@@ -2,7 +2,14 @@
 //! Clean-room implementation under PolyForm Noncommercial 1.0.0 license
 
 use serde::{Deserialize, Serialize};
+
 use std::net::{SocketAddr, TcpStream, UdpSocket};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+use std::time::Instant;
+/// Concurrent probes. A /24 across four ports is 1,016 connects; at 200 ms each
+/// that is three and a half minutes serially.
+const WORKERS: usize = 32;
 use std::time::Duration;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -48,39 +55,88 @@ pub fn probe_ports(target_ip: &str, ports: &[u16]) -> Result<Vec<u16>, String> {
     Ok(open)
 }
 
-pub fn scan_subnet(subnet_spec: &str) -> Result<SubnetScanReport, String> {
-    let local = get_local_ip();
-    let prefix = if subnet_spec.contains('/') {
-        subnet_spec.split('/').next().unwrap_or("192.168.1.0")
-            .rsplitn(2, '.').nth(1).unwrap_or("192.168.1")
-    } else if subnet_spec.is_empty() {
-        "192.168.1"
-    } else {
-        subnet_spec.rsplitn(2, '.').nth(1).unwrap_or("192.168.1")
-    };
+/// The first three octets of a subnet specification, validated.
+///
+/// Accepts `192.168.1`, `192.168.1.0/24` and `192.168.1.0`. Anything else is an
+/// error rather than a silent default: guessing `192.168.1` for input the user
+/// did not write is how a scanner reports on a network nobody asked about.
+fn subnet_prefix(spec: &str) -> Result<String, String> {
+    let base = spec.trim().split('/').next().unwrap_or("").trim();
+    if base.is_empty() {
+        return Err("A subnet is required, for example 192.168.1.0/24".into());
+    }
+    let octets: Vec<&str> = base.split('.').collect();
+    if octets.len() < 3 {
+        return Err(format!("'{}' is not a subnet. Use three octets, for example 192.168.1.0/24", spec));
+    }
+    for o in &octets[..3] {
+        match o.parse::<u16>() {
+            Ok(v) if v <= 255 => {}
+            _ => return Err(format!("'{}' is not a valid octet in '{}'", o, spec)),
+        }
+    }
+    Ok(octets[..3].join("."))
+}
 
-    let mut hosts = Vec::new();
+/// Sweep a /24 and report the hosts that answered.
+///
+/// This used to probe five hardcoded addresses, invent hostnames for them
+/// ("Gateway-Router", "host-2.lan"), report a fixed 2 ms latency, and add port 80
+/// to any host that looked alive without one. It reported five hosts scanned out
+/// of a /24 and never touched the other 249.
+///
+/// Now: all 254 addresses, across `WORKERS` threads, with the latency measured
+/// around the actual connect. A host appears only if something accepted a
+/// connection, or if it is this machine.
+pub fn scan_subnet(subnet_spec: &str) -> Result<SubnetScanReport, String> {
+    let prefix = subnet_prefix(subnet_spec)?;
+    let local = get_local_ip();
     let check_ports = [80, 443, 3389, 22];
 
-    for octet in [1, 2, 10, 50, 100] {
-        let ip = format!("{}.{}", prefix, octet);
-        let open = probe_ports(&ip, &check_ports).unwrap_or_default();
-        let is_alive = !open.is_empty() || ip == local;
-        hosts.push(HostStatus {
-            ip: ip.clone(),
-            hostname: if ip == local { "LocalHost-Workstation".into() } else if octet == 1 { "Gateway-Router".into() } else { format!("host-{}.lan", octet) },
-            is_alive,
-            ping_ms: if is_alive { 2 } else { 0 },
-            open_ports: if is_alive && open.is_empty() { vec![80] } else { open },
-        });
-    }
+    let addresses: Vec<u8> = (1..=254u8).collect();
+    let next = AtomicUsize::new(0);
+    let found: Mutex<Vec<HostStatus>> = Mutex::new(Vec::new());
 
-    let alive_count = hosts.iter().filter(|h| h.is_alive).count();
+    std::thread::scope(|scope| {
+        for _ in 0..WORKERS {
+            scope.spawn(|| loop {
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                if i >= addresses.len() {
+                    break;
+                }
+                let ip = format!("{}.{}", prefix, addresses[i]);
+                let started = Instant::now();
+                let open = probe_ports(&ip, &check_ports).unwrap_or_default();
+                let elapsed = started.elapsed().as_millis() as u32;
+                let is_local = ip == local;
+                if open.is_empty() && !is_local {
+                    continue;
+                }
+                if let Ok(mut g) = found.lock() {
+                    g.push(HostStatus {
+                        ip,
+                        hostname: if is_local { "this machine".to_string() } else { String::new() },
+                        is_alive: true,
+                        ping_ms: elapsed,
+                        open_ports: open,
+                    });
+                }
+            });
+        }
+    });
+
+    let mut hosts = found.into_inner().unwrap_or_default();
+    hosts.sort_by_key(|h| {
+        h.ip.split('.')
+            .nth(3)
+            .and_then(|o| o.parse::<u8>().ok())
+            .unwrap_or(0)
+    });
 
     Ok(SubnetScanReport {
         subnet: format!("{}.0/24", prefix),
-        total_hosts_scanned: hosts.len(),
-        hosts_alive: alive_count,
+        total_hosts_scanned: addresses.len(),
+        hosts_alive: hosts.len(),
         active_hosts: hosts,
     })
 }
