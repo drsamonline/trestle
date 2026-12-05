@@ -105,37 +105,104 @@ pub fn list_apps() -> Vec<AppItem> {
     apps
 }
 
+/// True when a registry key can actually be opened.
+///
+/// `scan_residue` used to build the key strings with `format!` and hand them
+/// back as findings without ever looking. A path that cannot be opened is not
+/// residue, it is a guess with a backslash in it.
+fn reg_key_exists(root: usize, subkey: &str) -> bool {
+    let wide: Vec<u16> = subkey.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut hkey: usize = 0;
+    unsafe {
+        if RegOpenKeyExW(root, wide.as_ptr(), 0, KEY_READ, &mut hkey) == 0 {
+            RegCloseKey(hkey);
+            true
+        } else {
+            false
+        }
+    }
+}
+
+/// Total size of a directory tree, in bytes.
+fn dir_size(path: &Path) -> u64 {
+    let mut total = 0u64;
+    if let Ok(entries) = std::fs::read_dir(path) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            match entry.file_type() {
+                Ok(ft) if ft.is_dir() => total += dir_size(&p),
+                Ok(ft) if ft.is_file() => {
+                    if let Ok(md) = entry.metadata() {
+                        total += md.len();
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    total
+}
+
+/// Look for what an uninstalled application left behind.
+///
+/// Every path reported here exists and every registry key reported here opened.
+/// The byte total is a real walk of those paths. Before 1.5.0 this guessed two
+/// paths, built two key strings without looking, and reported a fixed 4,850,000
+/// bytes.
 pub fn scan_residue(app_name: &str) -> Result<ResidueReport, String> {
-    if app_name.is_empty() {
+    let name = app_name.trim();
+    if name.is_empty() {
         return Err("Application name is required".into());
     }
-    let local_appdata = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| "C:\\Users\\Default\\AppData\\Local".into());
-    let candidate_dir = format!("{}\\{}", local_appdata, app_name.replace(' ', ""));
-    let mut file_paths = Vec::new();
-    if Path::new(&candidate_dir).exists() {
-        file_paths.push(candidate_dir);
-    }
-    // Only report a path that actually exists. This used to push
-    // C:\ProgramData\<name> unconditionally, so a scan "found" residue that
-    // was never there and purge was handed a path it had not verified.
-    let program_data = format!("C:\\ProgramData\\{}", app_name.replace(' ', ""));
-    if Path::new(&program_data).exists() {
-        file_paths.push(program_data);
-    }
+    let compact = name.replace(' ', "");
 
-    let registry_keys = vec![
-        format!("HKCU\\Software\\{}", app_name.replace(' ', "")),
-        format!("HKLM\\SOFTWARE\\{}", app_name.replace(' ', "")),
+    let env = |key: &str, fallback: &str| std::env::var(key).unwrap_or_else(|_| fallback.to_string());
+    let local_appdata = env("LOCALAPPDATA", "C:\\Users\\Default\\AppData\\Local");
+    let roaming_appdata = env("APPDATA", "C:\\Users\\Default\\AppData\\Roaming");
+    let program_data = env("PROGRAMDATA", "C:\\ProgramData");
+
+    let mut candidates: Vec<String> = vec![
+        format!("{}{}", local_appdata.trim_end_matches('\\'), format!("\\{}", compact)),
+        format!("{}{}", roaming_appdata.trim_end_matches('\\'), format!("\\{}", compact)),
+        format!("{}{}", program_data.trim_end_matches('\\'), format!("\\{}", compact)),
+        format!("{}{}", program_data.trim_end_matches('\\'), format!("\\{}", name)),
     ];
 
+    let mut file_paths: Vec<String> = Vec::new();
+    let mut total_residue_bytes: u64 = 0;
+    for candidate in candidates.drain(..) {
+        let p = Path::new(&candidate);
+        if p.exists() && !file_paths.contains(&candidate) {
+            total_residue_bytes += if p.is_dir() { dir_size(p) } else { std::fs::metadata(p).map(|m| m.len()).unwrap_or(0) };
+            file_paths.push(candidate);
+        }
+    }
+
+    let mut registry_keys: Vec<String> = Vec::new();
+    for (root, path) in [
+        (HKEY_CURRENT_USER, format!("Software\\{}", compact)),
+        (HKEY_CURRENT_USER, format!("Software\\{}", name)),
+        (HKEY_LOCAL_MACHINE, format!("SOFTWARE\\{}", compact)),
+        (HKEY_LOCAL_MACHINE, format!("SOFTWARE\\{}", name)),
+        (HKEY_LOCAL_MACHINE, format!("SOFTWARE\\WOW6432Node\\{}", compact)),
+    ] {
+        if reg_key_exists(root, &path) {
+            let shown = if root == HKEY_CURRENT_USER {
+                format!("HKCU\\{}", path)
+            } else {
+                format!("HKLM\\{}", path)
+            };
+            if !registry_keys.contains(&shown) {
+                registry_keys.push(shown);
+            }
+        }
+    }
+
     Ok(ResidueReport {
-        app_name: app_name.to_string(),
+        app_name: name.to_string(),
         file_paths,
         registry_keys,
-        // Was a hardcoded 4_850_000 regardless of what was found. Real size
-        // accounting needs a recursive walk; until then report nothing rather
-        // than a number the user could act on.
-        total_residue_bytes: 0,
+        total_residue_bytes,
     })
 }
 

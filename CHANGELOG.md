@@ -62,6 +62,43 @@ indeterminate bar and a status line, and colour the bar red on failure.
   exited zero. It says "finished successfully", which is what the exit code
   actually tells you.
 
+## 1.5.0 — 05/12/2026
+
+Two commands that were marked partial now do the work they describe, and one
+security guard covers the case it was named for.
+
+### Fixed — `unveil` checks the archive, not just the destination
+
+`extract_archive` refused an `--out` containing `..`, which is the right check
+for where files land. It did not look at the names *inside* the archive, so a zip
+carrying `..\..\evil.exe` went straight to `tar.exe`. The help text said
+"Zip-Slip path sanitization" and half of it was missing.
+
+It now lists the archive with `tar -tf` first and refuses the whole extraction if
+any entry resolves outside the destination, naming the entry. Six unit tests
+cover `is_safe_entry`: parent traversal, absolute paths, drive letters, and the
+ordinary names that must still pass.
+
+The same function returned `Ok(3)` when extraction failed, so a broken archive
+looked like three files had been written. A failed `tar` is an error now, and the
+count is a real walk of what landed on disk.
+
+### Fixed — `uproot scan` looks instead of guessing
+
+It checked two paths and reported a hardcoded 4,850,000 bytes. It also built two
+registry key strings with `format!` and returned them as findings without ever
+opening them — a key that does not exist is not residue.
+
+It now checks four locations under `%LOCALAPPDATA%`, `%APPDATA%` and
+`%PROGRAMDATA%`, opens five registry keys and reports only the ones that open, and
+walks the matched folders for a real byte total.
+
+### Fixed — `medix` no longer asserts an accreditation status
+
+The status bar read "Hospital Status: NABH Compliant". Five checklist items all
+marked compliant is not a hospital's accreditation status, and the tool has no way
+to know one. It shows counts now.
+
 ## 1.4.3 — 05/12/2026
 
 Three fixes to the new `vanish update`, all found by running it in CI against the

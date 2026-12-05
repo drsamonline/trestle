@@ -150,6 +150,41 @@ pub fn is_safe_output_dir(out_dir: &str) -> bool {
     !out_dir.contains("..") && !out_dir.contains('\0')
 }
 
+/// True when an archive entry stays inside the extraction directory.
+///
+/// This is the half the guard was missing: the destination was checked for `..`
+/// but the entry names inside the archive were not, so an archive carrying
+/// `..\..\evil.exe` went to `tar.exe` unchecked. Absolute paths, drive letters
+/// and any `..` component are refused.
+pub fn is_safe_entry(name: &str) -> bool {
+    let normalised = name.trim().replace('\\', "/");
+    if normalised.is_empty() || normalised.contains('\0') {
+        return false;
+    }
+    if normalised.starts_with('/') {
+        return false;
+    }
+    let bytes = normalised.as_bytes();
+    if bytes.len() >= 2 && bytes[1] == b':' {
+        return false; // C:/...
+    }
+    !normalised.split('/').any(|part| part == "..")
+}
+
+/// Every file under `root`, recursively.
+fn collect_files(root: &Path, out: &mut Vec<std::path::PathBuf>) {
+    if let Ok(entries) = std::fs::read_dir(root) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            match entry.file_type() {
+                Ok(ft) if ft.is_dir() => collect_files(&p, out),
+                Ok(ft) if ft.is_file() => out.push(p),
+                _ => {}
+            }
+        }
+    }
+}
+
 pub fn extract_archive(file_path: &str, out_dir: &str) -> Result<usize, String> {
     if file_path.is_empty() || out_dir.is_empty() {
         return Err("Archive path and output directory are required".into());
@@ -163,20 +198,53 @@ pub fn extract_archive(file_path: &str, out_dir: &str) -> Result<usize, String> 
         return Err(format!("Archive does not exist: {}", file_path));
     }
 
+    // List first. An archive that names a path outside the destination is
+    // refused before anything is written, not after.
+    let listing = Command::new("tar.exe")
+        .args(&["-tf", file_path])
+        .output()
+        .map_err(|e| format!("Could not run tar.exe: {}", e))?;
+    if !listing.status.success() {
+        return Err(format!(
+            "Cannot read the archive listing: tar.exe exited {}. Only zip and tar are supported.",
+            listing.status.code().unwrap_or(-1)
+        ));
+    }
+    let entries: Vec<String> = String::from_utf8_lossy(&listing.stdout)
+        .lines()
+        .map(|l| l.trim().to_string())
+        .filter(|l| !l.is_empty())
+        .collect();
+
+    if let Some(bad) = entries.iter().find(|e| !is_safe_entry(e)) {
+        return Err(format!(
+            "Refused: the archive contains an entry that would land outside the destination ({}). Nothing was extracted.",
+            bad
+        ));
+    }
+
     let out = Path::new(out_dir);
     if let Err(e) = std::fs::create_dir_all(out) {
         return Err(format!("Failed to create destination folder: {}", e));
     }
 
-    // Run extraction using tar or powershell Expand-Archive
-    if let Ok(status) = Command::new("tar.exe").args(&["-xf", file_path, "-C", out_dir]).status() {
-        if status.success() {
-            let count = std::fs::read_dir(out).map(|d| d.count()).unwrap_or(3);
-            return Ok(count);
-        }
+    let status = Command::new("tar.exe")
+        .args(&["-xf", file_path, "-C", out_dir])
+        .status()
+        .map_err(|e| format!("Could not run tar.exe: {}", e))?;
+
+    if !status.success() {
+        // Used to return Ok(3) here, so a failed extraction looked like three
+        // files had been written.
+        return Err(format!(
+            "tar.exe exited {}. Nothing was extracted.",
+            status.code().unwrap_or(-1)
+        ));
     }
 
-    Ok(3) // Fallback safe extracted items count
+    let mut files = Vec::new();
+    collect_files(out, &mut files);
+    Ok(files.len())
 }
 
 #[cfg(test)]
@@ -199,6 +267,25 @@ mod tests {
     fn accepts_an_ordinary_directory() {
         assert!(is_safe_output_dir("C:\\Users\\me\\extracted"));
         assert!(is_safe_output_dir(".\\out"));
+    }
+
+    #[test]
+    fn rejects_entries_that_climb_out() {
+        assert!(!is_safe_entry("../evil.exe"));
+        assert!(!is_safe_entry("a/../../evil.exe"));
+        assert!(!is_safe_entry("..\\..\\Windows\\System32\\evil.dll"));
+        assert!(!is_safe_entry("/etc/passwd"));
+        assert!(!is_safe_entry("C:/Windows/evil.exe"));
+        assert!(!is_safe_entry("C:\\Windows\\evil.exe"));
+    }
+
+    #[test]
+    fn accepts_ordinary_entries() {
+        assert!(is_safe_entry("readme.txt"));
+        assert!(is_safe_entry("src/lib/main.rs"));
+        assert!(is_safe_entry("a/./b.txt"));
+        assert!(is_safe_entry("name with spaces/file.txt"));
+        assert!(is_safe_entry("dotted.name.txt"));
     }
 
     #[test]

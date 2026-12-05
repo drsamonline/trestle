@@ -153,7 +153,7 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
             EDIT_LOG = create_log_terminal(hwnd, 503, 16, 584, 812, 60, theme.font_mono);
 
             // Bottom Status Bar
-            STATUSBAR = create_statusbar(hwnd, 601, "Ready | Diagnostic Panels: 11 | Hospital Status: NABH Compliant | Monthly GST Tax: INR 342,480", theme.font_regular);
+            STATUSBAR = create_statusbar(hwnd, 601, "Ready | 11 diagnostic panels | 5 standards in the checklist | figures are illustrative, not advice", theme.font_regular);
 
             populate_lab_tests(hwnd, "All Departments");
             0

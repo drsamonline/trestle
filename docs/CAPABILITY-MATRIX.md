@@ -94,7 +94,7 @@ the first manual run on Windows are what turn that into a fact.
 | Command | Claims | Does | Needs | Status |
 |---|---|---|---|---|
 | `uproot.list` | Installed Win32 and UWP apps | Enumerates the three `Uninstall` registry roots | — | works |
-| `uproot.scan` | Scan filesystem and registry for residue | Checks two guessed paths; registry keys are constructed, not looked up; byte total reported as 0 | — | partial |
+| `uproot.scan` | Scan filesystem and registry for residue | Checks four locations under `%LOCALAPPDATA%`, `%APPDATA%` and `%PROGRAMDATA%`, opens five registry keys and reports only the ones that exist, and walks the matches for a real byte total | — | works |
 | `uproot.purge` | Purge residue | **Nothing.** Returns "not implemented" | verified sweep, elevation | refuses |
 
 ## unveil — archives
@@ -103,7 +103,7 @@ the first manual run on Windows are what turn that into a fact.
 |---|---|---|---|---|
 | `unveil.detect` | Identify archive or installer format | Reads magic bytes and names the format | — | works |
 | `unveil.list` | List contents without extracting | `tar.exe -tf` — zip and tar only | `tar.exe` (Windows 10 1803+) | partial |
-| `unveil.extract` | Extract with Zip-Slip protection | `tar.exe -xf` into `--out` after a traversal check | `tar.exe` | partial |
+| `unveil.extract` | Extract with Zip-Slip protection | Lists the archive with `tar -tf` first and refuses if any entry resolves outside `--out`, then extracts. A failed `tar` is an error, not a count | `tar.exe` | works |
 
 ## swift — transfer
 
@@ -134,9 +134,9 @@ the first manual run on Windows are what turn that into a fact.
 
 | Status | Commands |
 |---|---|
-| works | 21 |
+| works | 23 |
 | elevation | 16 |
-| partial | 6 |
+| partial | 4 |
 | static | 5 |
 | refuses | 2 |
 | **total** | **50** |
