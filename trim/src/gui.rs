@@ -237,11 +237,11 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                     }
                 }
                 ID_BTN_FLUSH_CACHE | ID_MENU_FLUSH => {
-                    append_log(EDIT_LOG, "[*] Synchronizing modified pages and flushing system file cache...\r\n");
+                    append_log(EDIT_LOG, "[*] Flushing the modified page list to disk...\r\n");
                     match core::purge_system_file_cache() {
                         Ok(msg) => {
                             append_log(EDIT_LOG, &format!("[✓] {}\r\n", msg));
-                            set_statusbar_text(STATUSBAR, "System cache flushed");
+                            set_statusbar_text(STATUSBAR, "Modified pages flushed");
                         }
                         Err(e) => append_log(EDIT_LOG, &format!("[!] Error: {}\r\n", e)),
                     }
@@ -249,15 +249,27 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                 ID_BTN_EXEC_PROFILE => {
                     let profile = get_combobox_text(COMBO_PROFILE);
                     append_log(EDIT_LOG, &format!("[*] Executing memory profile: {}\r\n", profile));
-                    let _ = core::purge_working_set().map(|msg| append_log(EDIT_LOG, &format!("[✓] {}\r\n", msg)));
+                    // These used to be `.map(|msg| log(msg))`, which dropped the
+                    // Err on the floor: a failing profile step logged nothing at
+                    // all and the summary line still said "complete". Report it.
+                    match core::purge_working_set() {
+                        Ok(msg) => append_log(EDIT_LOG, &format!("[✓] {}\r\n", msg)),
+                        Err(e) => append_log(EDIT_LOG, &format!("[!] Working-set trim failed: {}\r\n", e)),
+                    }
                     if profile.contains("Aggressive") || profile.contains("Gaming") {
-                        let _ = core::purge_standby_list().map(|msg| append_log(EDIT_LOG, &format!("[✓] {}\r\n", msg)));
+                        match core::purge_standby_list() {
+                            Ok(msg) => append_log(EDIT_LOG, &format!("[✓] {}\r\n", msg)),
+                            Err(e) => append_log(EDIT_LOG, &format!("[!] Standby purge failed: {}\r\n", e)),
+                        }
                     }
                     if profile.contains("Gaming") {
-                        let _ = core::purge_system_file_cache().map(|msg| append_log(EDIT_LOG, &format!("[✓] {}\r\n", msg)));
+                        match core::purge_system_file_cache() {
+                            Ok(msg) => append_log(EDIT_LOG, &format!("[✓] {}\r\n", msg)),
+                            Err(e) => append_log(EDIT_LOG, &format!("[!] Modified-page flush failed: {}\r\n", e)),
+                        }
                     }
                     let m = core::get_memory_telemetry();
-                    append_log(EDIT_LOG, &format!("[✓] Profile execution complete. Available RAM now: {} MB ({}% Load)\r\n", m.available_ram_mb, m.memory_load_percent));
+                    append_log(EDIT_LOG, &format!("[*] Profile steps finished. Available RAM now: {} MB ({}% Load)\r\n", m.available_ram_mb, m.memory_load_percent));
                     set_statusbar_text(STATUSBAR, &format!("Profile applied | Available RAM: {} MB ({}%)", m.available_ram_mb, m.memory_load_percent));
                 }
                 IDM_EDIT_CLEAR | ID_BTN_CLEAR => {

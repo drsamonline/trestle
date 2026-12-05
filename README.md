@@ -44,11 +44,11 @@ have been made to fail instead of lying:
 
 | | Count | Meaning |
 |---|---|---|
-| Works | 17 | Real implementation, no elevation, no external tool |
-| Works with elevation | 14 | Runs a Windows tool (`dism`, `sfc`, `bcdedit`, `powercfg`, `sc`, `pnputil`) — needs an admin prompt, and checks for one before starting |
-| Partial | 9 | Does real work, but a declared part is missing or ignored |
+| Works | 20 | Real implementation, no elevation, no external tool |
+| Works with elevation | 16 | Runs a Windows tool (`dism`, `sfc`, `bcdedit`, `powercfg`, `sc`, `pnputil`) or a privileged kernel call — needs an admin prompt, and checks for one before starting |
+| Partial | 6 | Does real work, but a declared part is missing or ignored |
 | Static reference | 5 | Returns fixed tables; computes nothing |
-| Refuses | 4 | Was a fabricated success; now returns "not implemented" |
+| Refuses | 2 | Was a fabricated success; now returns "not implemented" |
 
 Start with **[docs/AUDIT.md](docs/AUDIT.md)** for the evidence behind every
 number, and **[docs/CAPABILITY-MATRIX.md](docs/CAPABILITY-MATRIX.md)** for the
@@ -59,7 +59,9 @@ per-command table. The four that refuse used to claim success:
 - `trim standby` and `trim cache` said the standby list and file cache were flushed. They were not.
 
 Those now return an error naming what is missing. A tool that refuses is worth
-more than one that reports work it did not do.
+more than one that reports work it did not do. Two still refuse — `ignite burn`
+and `uproot purge` — because raw device writing and a verified registry sweep are
+real work, not a flag flip.
 
 ## The tools
 
@@ -70,10 +72,10 @@ more than one that reports work it did not do.
 | `titan` | Tweaks, GodMode folder, power plans, timer resolution | Real, mostly via `reg`/`powercfg` |
 | `servant` | SFC, DISM, AppX sideload, driver export | Thin wrapper over Microsoft's own tools |
 | `uproot` | Uninstaller and residue sweep | List works; scan guesses; purge refuses |
-| `trim` | RAM working-set trim | Trim works; two of four commands refuse |
+| `trim` | RAM working-set trim, standby purge, modified-list flush | All four work; the two flushes need an admin prompt |
 | `ignite` | BCD editor and bootable USB writer | BCD works with elevation; burn refuses |
 | `unveil` | Archive identify and extract | Real magic-byte detection; extraction is `tar.exe` only |
-| `swift` | Copy, sync, checksum | Works, but "parallel" is false and the hash is FNV-1a |
+| `swift` | Copy, sync, checksum | Directory copies run across up to 8 workers; sync is recursive and honours `--mode`; the hash is FNV-1a and says so |
 | `sonar` | Subnet scan and port probe | Real TCP, sequential |
 | `frame` | Borderless fullscreen and always-on-top | Real `EnumWindows` + `SetWindowLong` |
 | `medix` | Clinical reference and accreditation checklist | Static tables — not a records system |

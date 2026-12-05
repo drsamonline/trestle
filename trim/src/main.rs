@@ -19,13 +19,13 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Commands {
-    #[command(about = "Display real-time RAM, working set, and standby telemetry")]
+    #[command(about = "RAM, working-set, standby and modified-list telemetry, measured from the kernel")]
     Status,
     #[command(about = "Trim working set across running desktop processes")]
     WorkingSet,
     #[command(about = "Flush Windows standby memory list back to free memory")]
     Standby,
-    #[command(about = "Purge system file cache and modified page lists")]
+    #[command(about = "Flush the modified page list to disk (dirty pages, not the file-cache working set)")]
     Cache,
 }
 
@@ -54,12 +54,22 @@ fn main() {
             }
         }
         Commands::Standby => {
+            // Both flush calls need SeProfileSingleProcessPrivilege.
+            if let Err(e) = common_ui::require_elevation("NtSetSystemInformation(MemoryPurgeStandbyList)") {
+                eprintln!("Error: {}", e);
+                std::process::exit(1);
+            }
             match purge_standby_list() {
                 Ok(freed) => println!("[✓] Standby memory list purged. {} MB converted to free RAM.", freed),
                 Err(e) => { eprintln!("Error: {}", e); std::process::exit(1); }
             }
         }
         Commands::Cache => {
+            // Both flush calls need SeProfileSingleProcessPrivilege.
+            if let Err(e) = common_ui::require_elevation("NtSetSystemInformation(MemoryFlushModifiedList)") {
+                eprintln!("Error: {}", e);
+                std::process::exit(1);
+            }
             match purge_system_file_cache() {
                 Ok(freed) => println!("[✓] System file cache purged. {} MB released.", freed),
                 Err(e) => { eprintln!("Error: {}", e); std::process::exit(1); }

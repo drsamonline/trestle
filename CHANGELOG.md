@@ -2,6 +2,61 @@
 
 All notable changes to this project. Dates are dd/mm/yyyy.
 
+## 1.2.0 — 05/12/2026
+
+Four of the nine `partial` commands become real, and the two that refused for a
+missing kernel call now work.
+
+### Changed — `swift` actually copies in parallel
+
+- `swift copy` on a **directory** walks the tree recursively and copies the files
+  across up to 8 worker threads pulling from a shared queue, with per-file errors
+  collected and reported. A single file is still copied sequentially, because a
+  single file cannot be parallelised without overlapped I/O — and the help text
+  now says so instead of claiming otherwise.
+- `swift copy --verify` re-reads both sides and compares FNV-1a across the whole
+  tree, and fails naming the first file that does not match.
+- `swift sync` is recursive and honours `--mode`: `diff` reports what would change
+  and touches nothing, `update` copies files that are newer at the source, `sync`
+  copies missing, newer or different-sized ones. An unknown mode is an error, not
+  a silent default.
+
+### Changed — `trim` measures memory instead of inventing it
+
+- `trim status` reads the standby and modified list sizes from
+  `NtQuerySystemInformation(SystemMemoryListInformation)`. They were
+  `available / 3` and a flat 128 MB. On a failed query the fields report 0, and
+  the API-failure fallback reports zeros rather than a fabricated 32 GB machine.
+- `trim standby` is implemented: `NtSetSystemInformation` +
+  `MemoryPurgeStandbyList`, reporting the megabytes actually returned to the free
+  pool, measured before and after.
+- `trim cache` is implemented as `MemoryFlushModifiedList` — it flushes dirty
+  pages to disk. The old help text said "system file cache", which is a different
+  thing; the command now says what it does and the summary line notes that the
+  file-cache working set is not separately purged.
+- Both flushes need `SeProfileSingleProcessPrivilege`, so both now check for an
+  elevated prompt first, taking the guard count from 14 to 16.
+
+### Fixed — `trim`'s GUI stopped swallowing errors
+
+The profile buttons used `.map(|msg| log(msg))`, which dropped the `Err`. A
+failing step logged nothing and the summary still said "complete". Every step now
+reports both outcomes, and the summary says "Profile steps finished".
+
+### Changed — the landing page counters are generated
+
+The hero figures (tools, commands, working, refusing) are written by
+`scripts/build_site.py` from the matrix, so the page cannot claim 17 working
+commands while the matrix says 20.
+
+### Known issues
+
+`swift hash` is still FNV-1a (O3-adjacent, labelled), `unveil` still extracts only
+what `tar.exe` reads, `uproot scan` still constructs registry keys it does not
+open, `unveil` still checks the destination rather than the entry names (O10), and
+`medix` still asserts an accreditation status in its status bar (O11) and ships an
+uncited interaction table (O7).
+
 ## 1.1.0 — 05/12/2026
 
 The repository gets its name, a landing page, an interface demo, and the first

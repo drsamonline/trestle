@@ -5,7 +5,7 @@ use clap::{Parser, Subcommand};
 use core::*;
 
 #[derive(Parser, Debug)]
-#[command(name = "swift", version = "1.0.0", about = "Modern High-Speed File Copy, Verification & Directory Sync CLI")]
+#[command(name = "swift", version = "1.0.0", about = "File and directory copy, comparison and checksum")]
 struct Cli {
     #[command(subcommand)]
     command: Option<Commands>,
@@ -19,7 +19,7 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Commands {
-    #[command(about = "High-speed parallel file copy with optional cryptographic verification")]
+    #[command(about = "Copy a file, or a directory tree across parallel workers, with optional verification")]
     Copy {
         #[arg(short, long)]
         src: String,
@@ -28,7 +28,7 @@ enum Commands {
         #[arg(short, long)]
         verify: bool,
     },
-    #[command(about = "Synchronize directory trees (modes: diff, sync, update)")]
+    #[command(about = "Compare or synchronise two directory trees (modes: diff, update, sync)")]
     Sync {
         #[arg(short, long)]
         src: String,
@@ -37,7 +37,7 @@ enum Commands {
         #[arg(short, long, default_value = "diff")]
         mode: String,
     },
-    #[command(about = "Calculate cryptographic checksum of a file")]
+    #[command(about = "Compute an FNV-1a (64-bit) checksum — a corruption check, not a cryptographic one")]
     Hash {
         #[arg(short, long)]
         path: String,

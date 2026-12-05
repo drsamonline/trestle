@@ -53,10 +53,10 @@ the first manual run on Windows are what turn that into a fact.
 
 | Command | Claims | Does | Needs | Status |
 |---|---|---|---|---|
-| `trim.status` | RAM, working set, standby telemetry | `GlobalMemoryStatusEx` for RAM; **invents** standby as `avail/3` and modified as `128 MB` | — | partial |
+| `trim.status` | RAM, working set, standby telemetry | `GlobalMemoryStatusEx` for RAM; `NtQuerySystemInformation` (class 80) for the standby and modified lists. Reports 0, not a guess, if the query fails | — | works |
 | `trim.working-set` | Trim working sets | `EmptyWorkingSet` per process, reports MB freed | — | works |
-| `trim.standby` | Flush standby list | **Nothing.** Returns "not implemented" | `NtSetSystemInformation` | refuses |
-| `trim.cache` | Purge file cache | **Nothing.** Returns "not implemented" | `NtSetSystemInformation` | refuses |
+| `trim.standby` | Flush standby list | `NtSetSystemInformation` + `MemoryPurgeStandbyList`, with the size freed measured before and after | elevation | elevation |
+| `trim.cache` | Flush the modified page list | `NtSetSystemInformation` + `MemoryFlushModifiedList`. Flushes dirty pages, not the file-cache working set | elevation | elevation |
 
 ## servant — Windows servicing
 
@@ -108,8 +108,8 @@ the first manual run on Windows are what turn that into a fact.
 
 | Command | Claims | Does | Needs | Status |
 |---|---|---|---|---|
-| `swift.copy` | High-speed **parallel** copy | Single-threaded 64 KiB loop, optional post-copy re-read for verify | — | partial |
-| `swift.sync` | Sync trees, modes diff/sync/update | Top level only, `--mode` ignored | — | partial |
+| `swift.copy` | Copy a file, or a tree across parallel workers | One file: a 256 KiB buffered loop (a single file cannot be parallel without overlapped I/O). A tree: up to 8 workers on a shared queue; `--verify` re-reads both sides and compares FNV-1a | — | works |
+| `swift.sync` | Compare or sync trees, modes diff/update/sync | Recursive. `diff` reports and changes nothing; `update` copies newer files; `sync` copies missing, newer or different-sized ones. No mode deletes | — | works |
 | `swift.hash` | Cryptographic checksum | FNV-1a (64-bit), labelled `fnv1a64:`; refuses any other algorithm | — | partial |
 
 ## sonar — network
@@ -133,9 +133,9 @@ the first manual run on Windows are what turn that into a fact.
 
 | Status | Commands |
 |---|---|
-| works | 17 |
-| elevation | 14 |
-| partial | 9 |
+| works | 20 |
+| elevation | 16 |
+| partial | 6 |
 | static | 5 |
-| refuses | 4 |
+| refuses | 2 |
 | **total** | **49** |

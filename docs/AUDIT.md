@@ -40,6 +40,7 @@ added this document. Where it says **open**, it is queued in `PLAN.md`.
 | Commands that need elevation | 14 |
 | …that now check for it before running | 14 |
 | Tests | 11 |
+| Fixed since the import | 12 fabricated successes, O1, O2, O5, O6, O12 |
 | Commands observed running on Windows | 10 of 11 read-only (one CLI defect, since fixed) |
 | Tests | 0 |
 
@@ -239,15 +240,26 @@ Still open from the original plan: a `--elevate` flag that relaunches through
 `ShellExecuteW(…, "runas")`. The check tells the truth; the relaunch would be
 convenience. Phase 1.4 in `PLAN.md`.
 
-### O2. `swift copy` is not parallel, and `swift sync` ignores `--mode`
+### O2. `swift copy` is not parallel, and `swift sync` ignores `--mode` — **fixed in 1.2.0**
 
-`copy_files` is a single-threaded 64 KiB read/write loop — no threads, no
-`rayon`, no overlapped I/O. The help text says "High-speed parallel file copy".
-`sync_directories` takes `_mode` and never reads it, and its `read_dir` is not
-recursive, so it syncs the top level of a tree and stops.
+`copy_files` was a single-threaded 64 KiB read/write loop over one file — no
+threads, no `rayon`, no overlapped I/O — while the help text said "High-speed
+parallel file copy". `sync_directories` took `_mode` and never read it, and its
+`read_dir` was not recursive, so it synced the top level of a tree and stopped.
 
-**Severity: medium.** Both work; both overstate. Either make the claim true or
-change the claim. Phase 2.
+**Fixed.**
+
+- A single file still copies sequentially, because a single file *cannot* be
+  copied in parallel without overlapped I/O, and this does not do that. The help
+  text no longer claims otherwise.
+- A **directory** is walked recursively and its files copied by up to 8 workers
+  (capped there: past that a copy is bound by the disk) pulling from a shared
+  atomic queue, with per-file errors collected and reported.
+- `--verify` re-reads both sides and compares FNV-1a, over the whole tree.
+- `sync` is recursive and the three modes now mean something: `diff` reports and
+  changes nothing, `update` copies newer files, `sync` copies missing, newer or
+  different-sized ones. No mode deletes — a mirror mode that removes files is a
+  different command with a different warning.
 
 ### O3. `unveil` is not universal
 
@@ -265,22 +277,32 @@ After C12 the file paths are real. The two registry keys are still
 `format!("HKCU\\Software\\{}", name)` — plausible, not checked. `RegOpenKeyExW`
 is already declared in the crate, so this is a small fix. Phase 2.
 
-### O5. `trim status` invents two of its six fields
+### O5. `trim status` invented two of its six fields — **fixed in 1.2.0**
 
-`get_memory_telemetry` reads real RAM figures via `GlobalMemoryStatusEx`, then
-reports `standby_list_mb: (avail_mb / 3).max(512)` and `modified_list_mb: 128`.
-Neither is measured. The whole struct also falls back to 32 GB / 43% if the API
-call fails.
+`get_memory_telemetry` read real RAM figures via `GlobalMemoryStatusEx`, then
+reported `standby_list_mb: (avail_mb / 3).max(512)` and `modified_list_mb: 128`.
+Neither was measured, and the whole struct fell back to a fabricated 32 GB / 43%
+machine if the API call failed.
 
-**Severity: medium.** Standby and modified lists need
-`SystemMemoryListInformation` (the same call O1's sibling in `trim standby`
-needs). Until then, report 0 rather than a plausible fraction. Phase 2.
+**Fixed.** Standby and modified sizes now come from
+`NtQuerySystemInformation(SystemMemoryListInformation)` — the standby total is
+the sum of the eight `PageCountByPriority` counters, modified is
+`ModifiedPageCount`, both multiplied by the page size read from `GetSystemInfo`.
+If the query fails the field reports 0, and the API-failure fallback reports
+zeros rather than a plausible machine. Zeros are obviously broken; a plausible
+number is not, which was the problem.
 
-### O6. `trim`'s GUI swallows failures
+The same call made the two refusing commands real — see 2.2.
 
-`trim/src/gui.rs` calls `purge_standby_list().map(|msg| append_log(...))` and
-drops the `Err`. With C7 in place the button now does nothing and says nothing.
-The CLI reports correctly; the GUI needs an error branch. Phase 2.
+### O6. `trim`'s GUI swallowed failures — **fixed in 1.2.0**
+
+`trim/src/gui.rs` called `purge_standby_list().map(|msg| append_log(...))` and
+dropped the `Err`. With the flush commands refusing, the button did nothing and
+said nothing; the profile summary still logged "complete".
+
+**Fixed.** Every step of the profile reports both outcomes, the failure line is
+prefixed `[!]`, and the summary now says "Profile steps finished" rather than
+"complete" — because with a partial failure it is not complete.
 
 ### O7. `medix` is a static table described as a records system
 
@@ -295,7 +317,15 @@ reference and checklist tool; the drug-conflict table has **no cited source** an
 must not be used for prescribing. Phase 2: cite or remove the interaction table,
 and decide whether real persistence is wanted at all.
 
-### O8. Zero tests
+### O8. Tests are thin
+
+Eleven tests exist — the `vanish` INI parser and the `unveil` guard — and they
+pass. Nothing yet covers `swift`'s copy/sync decisions or `trim`'s FFI, which are
+the two places most likely to be wrong. A wrong `SYSTEM_MEMORY_LIST_INFORMATION`
+layout would compile, run, and report garbage; only a manual comparison against
+Task Manager or `RAMMap` would catch it. Phase 2.
+
+### O8b. Zero tests, originally
 
 `cargo test` currently runs nothing. Every guard in CI is a build, a `--help`
 invocation or a smoke run. Phase 1 adds the first tests where they are cheap:

@@ -94,7 +94,25 @@ def render(html: str, data: dict) -> str:
     head, rest = html.split(START, 1)
     _, tail = rest.split(END, 1)
     blob = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
-    return f"{head}{START}\n{blob}\n{END}{tail}"
+    out = f"{head}{START}\n{blob}\n{END}{tail}"
+
+    # The hero counters are generated too, so the page cannot claim 17 working
+    # commands while the matrix says 20.
+    counts = {}
+    for c in data["commands"]:
+        counts[c["status"]] = counts.get(c["status"], 0) + 1
+    figures = {
+        "stat-tools": len(data["tools"]),
+        "stat-commands": len(data["commands"]),
+        "stat-works": counts.get("works", 0),
+        "stat-refuses": counts.get("refuses", 0),
+    }
+    for element_id, value in figures.items():
+        pattern = re.compile(r'(<b id="' + element_id + r'">)\d+(</b>)')
+        if not pattern.search(out):
+            raise SystemExit(f"error: hero counter {element_id} not found in {SITE.name}")
+        out = pattern.sub(lambda m: f"{m.group(1)}{value}{m.group(2)}", out, count=1)
+    return out
 
 
 def main() -> int:

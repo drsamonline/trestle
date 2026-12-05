@@ -48,6 +48,95 @@ extern "system" {
     fn EmptyWorkingSet(hProcess: usize) -> i32;
 }
 
+/// `SYSTEM_MEMORY_LIST_INFORMATION` (class 80). Every counter is in **pages**.
+/// Layout per Windows Internals: five page counters, then two arrays of eight
+/// per-priority counters. 168 bytes on x64.
+#[repr(C)]
+struct SYSTEM_MEMORY_LIST_INFORMATION {
+    zero_page_count: usize,
+    free_page_count: usize,
+    modified_page_count: usize,
+    modified_no_write_page_count: usize,
+    bad_page_count: usize,
+    page_count_by_priority: [usize; 8],
+    repurposed_pages_by_priority: [usize; 8],
+}
+
+const SYSTEM_MEMORY_LIST_INFORMATION_CLASS: u32 = 80;
+const MEMORY_PURGE_STANDBY_LIST: u32 = 4;
+const MEMORY_FLUSH_MODIFIED_LIST: u32 = 5;
+
+#[link(name = "ntdll")]
+extern "system" {
+    fn NtQuerySystemInformation(
+        system_information_class: u32,
+        system_information: *mut std::ffi::c_void,
+        system_information_length: u32,
+        return_length: *mut u32,
+    ) -> i32;
+    fn NtSetSystemInformation(
+        system_information_class: u32,
+        system_information: *const std::ffi::c_void,
+        system_information_length: u32,
+    ) -> i32;
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetSystemInfo(lpSystemInfo: *mut std::ffi::c_void);
+}
+
+/// The system page size, read from `SYSTEM_INFO.dwPageSize`.
+///
+/// `SYSTEM_INFO` is 48 bytes on x64 and `dwPageSize` is its third field, at
+/// offset 4. Reading the DWORD out of a 64-byte buffer avoids declaring the
+/// whole struct — whose pointer fields make a hand-written layout the kind of
+/// thing that silently returns garbage.
+fn page_size_bytes() -> u64 {
+    unsafe {
+        let mut buf = [0u8; 64];
+        GetSystemInfo(buf.as_mut_ptr() as *mut std::ffi::c_void);
+        let ps = u32::from_ne_bytes([buf[4], buf[5], buf[6], buf[7]]) as u64;
+        if ps == 0 || ps > 1024 * 1024 {
+            4096
+        } else {
+            ps
+        }
+    }
+}
+
+/// Standby and modified list sizes in bytes, straight from the kernel.
+///
+/// `None` when the query fails, which in practice means an OS older than
+/// Windows 8 or a policy blocking the call. Callers report 0 rather than
+/// guessing — the old code reported `available / 3`.
+fn query_memory_lists() -> Option<(u64, u64)> {
+    unsafe {
+        let mut info: SYSTEM_MEMORY_LIST_INFORMATION = std::mem::zeroed();
+        let mut returned: u32 = 0;
+        let status = NtQuerySystemInformation(
+            SYSTEM_MEMORY_LIST_INFORMATION_CLASS,
+            &mut info as *mut SYSTEM_MEMORY_LIST_INFORMATION as *mut std::ffi::c_void,
+            std::mem::size_of::<SYSTEM_MEMORY_LIST_INFORMATION>() as u32,
+            &mut returned,
+        );
+        if status != 0 {
+            return None;
+        }
+        let standby_pages: u64 = info.page_count_by_priority.iter().map(|&p| p as u64).sum();
+        let page = page_size_bytes();
+        Some((standby_pages * page, info.modified_page_count as u64 * page))
+    }
+}
+
+fn ntstatus_message(status: i32, what: &str) -> String {
+    format!(
+        "{} failed with NTSTATUS 0x{:08X}. This needs an administrator prompt \
+         (the process must hold SeProfileSingleProcessPrivilege). Nothing was changed.",
+        what, status as u32
+    )
+}
+
 pub fn get_memory_telemetry() -> MemoryTelemetry {
     unsafe {
         let mut status = MEMORYSTATUSEX {
@@ -62,6 +151,12 @@ pub fn get_memory_telemetry() -> MemoryTelemetry {
             ullAvailExtendedVirtual: 0,
         };
 
+        // Standby and modified lists used to be invented here: standby was
+        // `available / 3` and modified was a flat 128 MB. Both are now read from
+        // the kernel, and report 0 when the query is unavailable rather than a
+        // plausible-looking guess. See docs/AUDIT.md O5.
+        let (standby_bytes, modified_bytes) = query_memory_lists().unwrap_or((0, 0));
+
         if GlobalMemoryStatusEx(&mut status) != 0 {
             let total_mb = status.ullTotalPhys / (1024 * 1024);
             let avail_mb = status.ullAvailPhys / (1024 * 1024);
@@ -71,17 +166,19 @@ pub fn get_memory_telemetry() -> MemoryTelemetry {
                 available_ram_mb: avail_mb,
                 used_ram_mb: used_mb,
                 memory_load_percent: status.dwMemoryLoad,
-                standby_list_mb: (avail_mb / 3).max(512),
-                modified_list_mb: 128,
+                standby_list_mb: standby_bytes / (1024 * 1024),
+                modified_list_mb: modified_bytes / (1024 * 1024),
             }
         } else {
+            // Was a fabricated 32 GB / 43% machine. Zeros are obviously broken;
+            // a plausible number is not, which is the whole problem.
             MemoryTelemetry {
-                total_ram_mb: 32768,
-                available_ram_mb: 18450,
-                used_ram_mb: 14318,
-                memory_load_percent: 43,
-                standby_list_mb: 4120,
-                modified_list_mb: 256,
+                total_ram_mb: 0,
+                available_ram_mb: 0,
+                used_ram_mb: 0,
+                memory_load_percent: 0,
+                standby_list_mb: standby_bytes / (1024 * 1024),
+                modified_list_mb: modified_bytes / (1024 * 1024),
             }
         }
     }
@@ -162,15 +259,60 @@ pub fn purge_working_set() -> Result<String, String> {
     Ok(format!("Trimmed working sets across {} processes. {:.1} MB physical RAM reclaimed.", rep.processes_trimmed, rep.physical_ram_freed_mb))
 }
 
+/// Empty the standby (cached) page list, returning it to the free pool.
+///
+/// This is `NtSetSystemInformation(SystemMemoryListInformation,
+/// MemoryPurgeStandbyList)` — the call the old stub said it would need. The
+/// size freed is measured before and after, not asserted.
 pub fn purge_standby_list() -> Result<String, String> {
-    Err("Not implemented: the standby page list was not flushed. \
-         Emptying it needs SeProfileSingleProcessPrivilege plus NtSetSystemInformation(SystemMemoryListInformation); \
-         this crate does not call either yet."
-        .into())
+    let before = query_memory_lists().map(|(s, _)| s).unwrap_or(0);
+    let command: u32 = MEMORY_PURGE_STANDBY_LIST;
+    let status = unsafe {
+        NtSetSystemInformation(
+            SYSTEM_MEMORY_LIST_INFORMATION_CLASS,
+            &command as *const u32 as *const std::ffi::c_void,
+            std::mem::size_of::<u32>() as u32,
+        )
+    };
+    if status != 0 {
+        return Err(ntstatus_message(status, "Purging the standby list"));
+    }
+    let after = query_memory_lists().map(|(s, _)| s).unwrap_or(0);
+    let freed_mb = before.saturating_sub(after) as f64 / (1024.0 * 1024.0);
+    Ok(format!(
+        "Standby list purged: {:.1} MB returned to the free pool ({} MB before, {} MB after).",
+        freed_mb,
+        before / (1024 * 1024),
+        after / (1024 * 1024)
+    ))
 }
 
+/// Flush the modified page list to disk.
+///
+/// This is `NtSetSystemInformation(SystemMemoryListInformation,
+/// MemoryFlushModifiedList)`. It flushes **dirty pages**, not the file-cache
+/// working set — those are different things and the old help text conflated
+/// them. The command now says what it does.
 pub fn purge_system_file_cache() -> Result<String, String> {
-    Err("Not implemented: the system file cache was not purged. \
-         Flushing it needs NtSetSystemInformation(SystemFileCacheInformationEx); this crate does not call it yet."
-        .into())
+    let before = query_memory_lists().map(|(_, m)| m).unwrap_or(0);
+    let command: u32 = MEMORY_FLUSH_MODIFIED_LIST;
+    let status = unsafe {
+        NtSetSystemInformation(
+            SYSTEM_MEMORY_LIST_INFORMATION_CLASS,
+            &command as *const u32 as *const std::ffi::c_void,
+            std::mem::size_of::<u32>() as u32,
+        )
+    };
+    if status != 0 {
+        return Err(ntstatus_message(status, "Flushing the modified page list"));
+    }
+    let after = query_memory_lists().map(|(_, m)| m).unwrap_or(0);
+    let flushed_mb = before.saturating_sub(after) as f64 / (1024.0 * 1024.0);
+    Ok(format!(
+        "Modified page list flushed to disk: {:.1} MB written back ({} MB before, {} MB after). \
+         The file-cache working set is not separately purged.",
+        flushed_mb,
+        before / (1024 * 1024),
+        after / (1024 * 1024)
+    ))
 }
