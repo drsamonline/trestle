@@ -86,10 +86,14 @@ the description.
 
 ## Phase 3 — One handle
 
-**Started in 1.9.0.** `trestle ops` reads the command table out of
-`docs/CAPABILITY-MATRIX.md` at compile time, and `trestle <tool> <command>`
-dispatches to the tool's own binary. What is left is 3.4 (whether the per-tool
-CLI binaries stay) and 3.5 (the manifest as JSON, which `ops --json` now does).
+**Done in 1.9.0 and 1.10.0.** `trestle` dispatches to the tool binaries and reads
+the command table out of `docs/CAPABILITY-MATRIX.md` at compile time. `ops --json`
+gives the machine-readable manifest, and `doctor` reports what is missing before a
+command fails.
+
+3.4 is settled by D8: the per-tool binaries stay. The launcher runs them, so
+dropping them would leave `trestle` with nothing to dispatch to, and they are what
+the GUIs and the release zips are built around.
 
 The point of the name. Twelve binaries become one command, the way `savehorse`
 did it.

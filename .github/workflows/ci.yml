@@ -324,6 +324,13 @@ jobs:
           & target\release\trestle.exe trim status
           if ($LASTEXITCODE -ne 0) { Write-Error "trestle trim status exited $LASTEXITCODE"; exit 1 }
 
+          Write-Host "  trestle doctor:"
+          $doc = & target\release\trestle.exe doctor 2>&1
+          $docText = ($doc | Out-String)
+          $doc | ForEach-Object { Write-Host "  | $_" }
+          if ($LASTEXITCODE -ne 0) { Write-Error "doctor reported an essential failure"; exit 1 }
+          if ($docText -notmatch "tool binaries\s+ok") { Write-Error "doctor did not confirm the tool binaries"; exit 1 }
+
           Write-Host "  an unknown tool is refused:"
           & target\release\trestle.exe notatool 2>$null
           if ($LASTEXITCODE -eq 0) { Write-Error "an unknown tool should fail"; exit 1 }

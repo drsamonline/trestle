@@ -207,6 +207,30 @@ one-line closers that repeated the point, "honestly" as an intensifier, and a
 five-step instruction list in PLAN.md that had been written as a task brief and
 had gone stale. Every number and claim is unchanged.
 
+## 1.10.0 — 05/12/2026
+
+`trestle doctor` reports what is missing before a command fails on it.
+
+### Added — `trestle doctor`
+
+Every check is something that has already cost somebody an afternoon:
+
+- whether the twelve tool binaries are beside the launcher
+- whether this process is elevated, since 16 of the 50 commands need it
+- whether `tar.exe`, `dism.exe`, `powershell.exe` and `bcdedit.exe` are on PATH
+- whether Winapp2.ini and Winapp3.ini have been downloaded, and how many sections
+  each has
+- whether a servicing operation is already waiting for a restart
+
+It exits non-zero only when something essential is missing — the tool binaries.
+Everything else is a warning, because a tool that needs a rule set you have not
+downloaded yet still works. `--json` gives the same list to a script.
+
+### Changed — Phase 3 is closed
+
+The per-tool binaries stay. The launcher runs them, so removing them would leave
+`trestle` with nothing to dispatch to. Recorded as decision D8 in `docs/PLAN.md`.
+
 ## 1.9.0 — 05/12/2026
 
 One entry point. `trestle <tool> <command>` runs any of the fifty commands, and

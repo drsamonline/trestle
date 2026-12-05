@@ -105,6 +105,7 @@ trestle                     the twelve tools
 trestle ops                 every command, with its state
 trestle ops --state refuses just the ones that do not work
 trestle <tool> --help       that tool's own help
+trestle doctor              what the tools need, before one fails
 ```
 
 ```powershell
