@@ -161,14 +161,15 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
             set_accessible_name(PROGRESS, "Servicing operation progress");
 
             // Bottom Status Bar
-            STATUSBAR = create_statusbar(hwnd, 601, "Ready | Component Store State: Healthy | Sideload packages or backup third-party drivers", theme.font_regular);
+            STATUSBAR = create_statusbar(hwnd, 601, "Ready | Component store not checked yet | Sideload packages or back up third-party drivers", theme.font_regular);
 
             append_log(EDIT_LOG, "[*] Servant Windows Image Servicing & Component Repair ready.\r\n");
-            append_log(EDIT_LOG, "[*] Querying local component store status and WinSxS repository...\r\n");
-            let st = core::check_health();
-            append_log(EDIT_LOG, &format!("OS Edition:      {}\r\n", st.os_edition));
-            append_log(EDIT_LOG, &format!("Component Store: {}\r\n", if st.component_store_healthy { "HEALTHY" } else { "DEGRADED" }));
-            append_log(EDIT_LOG, &format!("WinSxS Size:     {} MB\r\n", st.winsxs_size_mb));
+            // This used to call check_health() here, which runs
+            // dism /CheckHealth and walks WinSxS. The window could not paint
+            // until DISM returned, so opening the app hung for as long as DISM
+            // took — and on a non-elevated account that is not quick. The state
+            // is now reported only when the user asks for it.
+            append_log(EDIT_LOG, "[*] Component store not checked yet. Press 'Scan Health (DISM)' to read it.\r\n");
             0
         }
 
