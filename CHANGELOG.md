@@ -62,6 +62,21 @@ indeterminate bar and a status line, and colour the bar red on failure.
   exited zero. It says "finished successfully", which is what the exit code
   actually tells you.
 
+## 1.4.3 — 05/12/2026
+
+Three fixes to the new `vanish update`, all found by running it in CI against the
+real endpoint rather than by reading it.
+
+- `main.rs` called `update_databases` unqualified; that file imports the module,
+  not its contents.
+- The update arm read `args.json`; `vanish` binds the parsed arguments as `cli`.
+- The section count was taken from the first 4 KB, the same slice used for the
+  header check, so a 4,000-section database was reported as 8 entries.
+
+CI now runs `vanish update` for real and checks that the file arrives, is not a
+proxy error page, still carries the CC-BY-SA header, and has thousands of
+sections. The first successful run downloaded 4,068 sections, 1,787 KB.
+
 ## 1.4.0 — 05/12/2026
 
 `vanish` can now fetch its own rule set, and the prose across the repository was
