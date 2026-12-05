@@ -280,8 +280,10 @@ jobs:
                      "swift","titan","trim","unveil","uproot","vanish","trestle")
           $failed = @()
           foreach ($t in $tools) {
-            $env:Name = $t.ToUpper() + "_TEST_MODE"
             Set-Item -Path "env:$($t.ToUpper())_TEST_MODE" -Value "1"
+            # The launcher binary is trestle-gui.exe, so its variable is
+            # TRESTLE_GUI_TEST_MODE rather than TRESTLE_TEST_MODE.
+            if ($t -eq "trestle") { Set-Item -Path "env:TRESTLE_GUI_TEST_MODE" -Value "1" }
             $exe = "target\release\$t-gui.exe"
             $p = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden
             if (-not $p.WaitForExit(20000)) {
@@ -293,6 +295,7 @@ jobs:
               Write-Host "  $t-gui opened and closed cleanly"
             }
             Remove-Item -Path "env:$($t.ToUpper())_TEST_MODE" -ErrorAction SilentlyContinue
+            if ($t -eq "trestle") { Remove-Item -Path "env:TRESTLE_GUI_TEST_MODE" -ErrorAction SilentlyContinue }
           }
           if ($failed) { Write-Error "GUI smoke failed: $($failed -join ', ')"; exit 1 }
           Write-Host "OK: 13 GUI binaries created their windows"
