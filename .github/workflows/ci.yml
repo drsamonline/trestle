@@ -233,6 +233,9 @@ jobs:
           if ($LASTEXITCODE -eq 0) { Write-Error "sha256 should refuse"; exit 1 }
 
           Write-Host "OK: copy (nested, verified), sync diff/update, hash"
+          # The last command run was the deliberate sha256 refusal, which exits 1.
+          # PowerShell hands the step that exit code unless we set it explicitly.
+          exit 0
 
       - name: Upload smoke report
         if: always()
