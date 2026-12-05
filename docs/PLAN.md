@@ -152,22 +152,12 @@ That is deliberate: a landing page that advertises 17 working commands must fail
 to build when the matrix says 15. Editing the page by hand is a bug; edit the
 matrix and regenerate.
 
-## What to do first, in order
+## Where this stands
 
-1. Create the repository, push this tree as the first commit. Do not commit
-   `target/`, `bin/*.exe`, or anything in `databases/` — `.gitignore` covers all
-   three, so a plain `git add -A` is safe.
-2. Watch CI. Fix the build before touching anything else. The manifest
-   restructure is the most likely first failure, and it is mechanical.
-3. Run `python scripts/audit_claims.py` locally — it passes on any OS and takes
-   under a second. It is the one check that will catch a matrix that drifts from
-   the code.
-4. On a Windows machine: `cargo build --release`, then `.\scripts\package.ps1`,
-   then run every `status`/`list` command. Compare against the matrix and correct
-   any row that turns out wrong. The matrix is a claim until then.
-5. Only after that: Phase 1.3, the elevation helper. It is the change that
-   removes most of the "it doesn't work on Windows" complaints, because most of
-   them are a missing admin prompt reported as an unexplained failure.
+Phases 1 and 2 are partly done. The elevation guard is in, there are tests for the
+`vanish` INI parser and the `unveil` guard, and `swift` copy/sync plus the `trim`
+memory calls were rebuilt. What is left is in the tables above, and each row has
+a condition that says when it is finished.
 
 ## Standing rules for this repository
 

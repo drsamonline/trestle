@@ -8,6 +8,7 @@ use std::ffi::OsStr;
 use std::fs;
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::Instant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1034,36 +1035,152 @@ pub fn find_database_path(name: &str) -> Option<PathBuf> {
         return Some(cwd_path);
     }
 
-    // 2. Directory containing current executable
+    // 2. databases/ beside the working directory, then beside the executable
+    //    and its parent. `vanish update` writes here.
+    let mut roots: Vec<PathBuf> = vec![PathBuf::from("databases")];
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            roots.push(dir.join("databases"));
+            if let Some(parent) = dir.parent() {
+                roots.push(parent.join("databases"));
+            }
+        }
+    }
+    for root in roots {
+        let p = root.join(name);
+        if p.exists() {
+            return Some(p);
+        }
+    }
+
+    // 3. Beside the executable itself, for a portable layout.
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             let p = dir.join(name);
             if p.exists() {
                 return Some(p);
             }
-            // 3. Parent directory of executable (e.g. if exe is in OUTPUT/bin/, check OUTPUT/)
-            if let Some(parent) = dir.parent() {
-                let p2 = parent.join(name);
-                if p2.exists() {
-                    return Some(p2);
-                }
-            }
-        }
-    }
-
-    // 4. Fixed project fallbacks
-    let fallbacks = [
-        format!("G:\\WORK2\\OUTPUT\\{}", name),
-        format!("G:\\WORK2\\releases\\vanish\\{}", name),
-    ];
-    for fb in &fallbacks {
-        let p = PathBuf::from(fb);
-        if p.exists() {
-            return Some(p);
         }
     }
 
     None
+}
+
+/// The folder `vanish update` writes into.
+///
+/// `databases/` beside the executable when there is one, otherwise beside the
+/// working directory. Created on demand.
+pub fn database_dir() -> Result<PathBuf, String> {
+    let root = match std::env::current_exe() {
+        Ok(exe) => match exe.parent() {
+            Some(dir) => dir.join("databases"),
+            None => PathBuf::from("databases"),
+        },
+        Err(_) => PathBuf::from("databases"),
+    };
+    std::fs::create_dir_all(&root)
+        .map_err(|e| format!("Cannot create {}: {}", root.display(), e))?;
+    Ok(root)
+}
+
+/// One rule file, as fetched.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DatabaseUpdate {
+    pub name: String,
+    pub path: String,
+    pub bytes: u64,
+    pub entries: usize,
+    pub source: String,
+}
+
+const WINAPP2_URL: &str = "https://raw.githubusercontent.com/MoscaDotTo/Winapp2/master/Winapp2.ini";
+const WINAPP3_URL: &str = "https://raw.githubusercontent.com/MoscaDotTo/Winapp2/master/Winapp3/Winapp3.ini";
+const WINAPP_SOURCE: &str = "github.com/MoscaDotTo/Winapp2";
+
+/// Fetch the newest cleaner rule set from the project that maintains it.
+///
+/// The files are not shipped with this build: Winapp2.ini is CC-BY-SA-4.0, and
+/// Winapp3.ini asks that you contact its maintainers before redistributing it.
+/// Downloading them for your own machine is what the licence allows, so that is
+/// what this does. Nothing is written until the download looks like the real
+/// file — a proxy error page or a redirect is rejected rather than saved over a
+/// working database.
+///
+/// `include_aggressive` adds Winapp3.ini, whose own header calls its entries
+/// dangerous.
+pub fn update_databases(include_aggressive: bool) -> Result<Vec<DatabaseUpdate>, String> {
+    let dir = database_dir()?;
+    let mut wanted: Vec<(&str, &str)> = vec![("Winapp2.ini", WINAPP2_URL)];
+    if include_aggressive {
+        wanted.push(("Winapp3.ini", WINAPP3_URL));
+    }
+
+    let mut done = Vec::new();
+    for (name, url) in wanted {
+        let target = dir.join(name);
+        let staging = dir.join(format!("{}.download", name));
+
+        download_with_powershell(url, &staging)?;
+
+        let head = fs::read_to_string(&staging).unwrap_or_default();
+        let head = head.chars().take(4000).collect::<String>();
+        if !head.contains("CC-BY-SA") {
+            let _ = fs::remove_file(&staging);
+            return Err(format!(
+                "{} did not look like the Winapp2 database (no CC-BY-SA header). \
+                 Nothing was replaced. Check the network or a proxy in front of it.",
+                name
+            ));
+        }
+
+        let entries = head.lines().filter(|l| l.trim_start().starts_with('[')).count();
+        let bytes = fs::metadata(&staging).map(|m| m.len()).unwrap_or(0);
+
+        fs::rename(&staging, &target)
+            .map_err(|e| format!("Cannot move the download into place at {}: {}", target.display(), e))?;
+
+        done.push(DatabaseUpdate {
+            name: name.to_string(),
+            path: target.display().to_string(),
+            bytes,
+            entries,
+            source: WINAPP_SOURCE.to_string(),
+        });
+    }
+    Ok(done)
+}
+
+/// Download one URL to `dest`, through PowerShell.
+///
+/// The workspace has no HTTP client, and adding one would pull a TLS stack into
+/// a tool that otherwise has no dependencies. `Invoke-WebRequest` ships with
+/// Windows and is already the pattern `purge` and `servant` use for their own
+/// shell-outs.
+fn download_with_powershell(url: &str, dest: &Path) -> Result<(), String> {
+    let script = format!(
+        "$ProgressPreference='SilentlyContinue'; \
+         [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; \
+         Invoke-WebRequest -Uri '{}' -OutFile '{}' -UseBasicParsing -TimeoutSec 120",
+        url,
+        dest.display()
+    );
+    let out = Command::new("powershell.exe")
+        .args(&["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &script])
+        .output()
+        .map_err(|e| format!("Could not start powershell.exe: {}", e))?;
+
+    if !out.status.success() {
+        let _ = fs::remove_file(dest);
+        let detail = String::from_utf8_lossy(&out.stderr);
+        let line = detail.lines().find(|l| !l.trim().is_empty()).unwrap_or("no detail");
+        return Err(format!(
+            "Download failed ({}). {} — the rule set lives at {}",
+            out.status.code().unwrap_or(-1),
+            line.trim(),
+            WINAPP_SOURCE
+        ));
+    }
+    Ok(())
 }
 
 /// Comprehensive rule loader that collects built-in rules, Winapp2.ini, Winapp3.ini, and Custom/*.ini

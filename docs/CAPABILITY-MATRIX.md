@@ -74,7 +74,7 @@ the first manual run on Windows are what turn that into a fact.
 | Command | Claims | Does | Needs | Status |
 |---|---|---|---|---|
 | `ignite.status` | BCD entries and USB drives | `bcdedit /enum` parsed, plus drive enumeration | elevation | elevation |
-| `ignite.timeout` | Set boot menu timeout | `bcdedit /timeout <n>`, fails honestly | elevation | elevation |
+| `ignite.timeout` | Set boot menu timeout | `bcdedit /timeout <n>`, reports the exit code when it fails | elevation | elevation |
 | `ignite.burn` | Author bootable USB from ISO | **Nothing.** Validates the ISO exists, then refuses | raw device I/O, partition table, boot sector | refuses |
 
 ## vanish — storage cleaning
@@ -87,6 +87,7 @@ the first manual run on Windows are what turn that into a fact.
 | `vanish.cookies` | Manage browser cookies and whitelist | Reads cookie stores, keeps a whitelist file | — | partial |
 | `vanish.custom` | List custom INI rules | Lists `Custom/*.ini` | — | works |
 | `vanish.history` | Cleaning history and total reclaimed | Reads the local history JSON | — | works |
+| `vanish.update` | Refresh the cleaner rule set | Downloads Winapp2.ini (and Winapp3.ini with `--aggressive`) from github.com/MoscaDotTo/Winapp2 through `Invoke-WebRequest`, rejects anything without the CC-BY-SA header, then swaps it in | network, write access beside the executable | works |
 
 ## uproot — uninstaller
 
@@ -133,9 +134,9 @@ the first manual run on Windows are what turn that into a fact.
 
 | Status | Commands |
 |---|---|
-| works | 20 |
+| works | 21 |
 | elevation | 16 |
 | partial | 6 |
 | static | 5 |
 | refuses | 2 |
-| **total** | **49** |
+| **total** | **50** |

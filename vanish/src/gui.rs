@@ -33,6 +33,7 @@ const ID_BTN_CLEAN: usize = 102;
 const ID_BTN_COOKIES: usize = 103;
 const ID_BTN_CUSTOM: usize = 104;
 const ID_BTN_CLEAR: usize = 105;
+const ID_BTN_UPDATE: usize = 106;
 
 const ID_CHK_WINAPP2: usize = 201;
 const ID_CHK_DEEPSCAN: usize = 202;
@@ -177,11 +178,12 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
             create_win10_button(hwnd, "Rules...", ID_BTN_CUSTOM, 778, 94, 60, 26);
 
             // GroupBox 2: Safety & Real-Time Hardening Flags
-            create_groupbox(hwnd, " CleanGuard Protection & Database Options ", 16, 144, 832, 54, theme.font_semibold);
+            create_groupbox(hwnd, " CleanGuard Protection & Rule Databases (from github.com/MoscaDotTo/Winapp2) ", 16, 144, 832, 54, theme.font_semibold);
             CHK_WINAPP2 = create_checkbox(hwnd, "Winapp2.ini Rules", ID_CHK_WINAPP2, 32, 166, 150, 22, true, theme.font_regular);
             CHK_DEEPSCAN = create_checkbox(hwnd, "Deep Scan Cache", ID_CHK_DEEPSCAN, 200, 166, 145, 22, true, theme.font_regular);
             CHK_COOKIES = create_checkbox(hwnd, "Preserve Login Cookies", ID_CHK_COOKIES, 365, 166, 175, 22, true, theme.font_regular);
             CHK_CLEANGUARD = create_checkbox(hwnd, "CleanGuard Active", ID_CHK_CLEANGUARD, 560, 166, 150, 22, true, theme.font_regular);
+            create_win10_button(hwnd, "Update Rules", ID_BTN_UPDATE, 718, 164, 118, 24);
 
             // Real-Time Progress Bar Control
             PROGRESS_BAR = create_progressbar(hwnd, ID_PROGRESS_BAR, 16, 206, 832, 14);
@@ -342,6 +344,28 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                 }
                 ID_BTN_CLEAN | ID_MENU_CLEAN => {
                     execute_clean(hwnd);
+                }
+                ID_BTN_UPDATE => {
+                    // The rule files are not shipped with the app: Winapp2.ini is
+                    // CC-BY-SA-4.0 and Winapp3.ini asks before it is redistributed.
+                    // Fetching them from the project that maintains them is what
+                    // the licence allows, and it means the rules are current.
+                    append_log(EDIT_LOG, "[*] Fetching the newest rule set from github.com/MoscaDotTo/Winapp2...\r\n");
+                    begin_busy(hwnd, PROGRESS_BAR, STATUSBAR, "Downloading Winapp2.ini...");
+                    let outcome = core::update_databases(false);
+                    end_busy(hwnd, PROGRESS_BAR, STATUSBAR, outcome.is_ok(),
+                             if outcome.is_ok() { "Rule set updated" } else { "Rule update failed" });
+                    match outcome {
+                        Ok(list) => {
+                            for u in &list {
+                                append_log(EDIT_LOG, &format!(
+                                    "[✓] {}  {} entries  {:.1} KB\r\n    saved to {}\r\n",
+                                    u.name, u.entries, u.bytes as f64 / 1024.0, u.path));
+                            }
+                            append_log(EDIT_LOG, "[*] Source: github.com/MoscaDotTo/Winapp2 (CC-BY-SA-4.0). Winapp3.ini is not fetched by default: its own header calls those entries dangerous.\r\n");
+                        }
+                        Err(e) => append_log(EDIT_LOG, &format!("[!] {}\r\n", e)),
+                    }
                 }
                 ID_BTN_COOKIES | ID_MENU_COOKIES => {
                     let cookies = core::scan_browser_cookies();

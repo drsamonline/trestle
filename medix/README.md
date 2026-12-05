@@ -6,13 +6,14 @@ standards checklist.
 
 ## What this is not
 
-- **Not a records system.** There is no database, no patient file and no
-  persistence of any kind. The earlier description ("Healthcare Records") was
-  wrong and is corrected here.
-- **Not clinical guidance.** The drug-conflict rules are a fixed table with no
-  cited source. They must not be used to check a prescription — interactions
-  depend on dose, route, duration, comorbidity and the individual patient.
-- **Not tax advice.** The GST figures are illustrative.
+It keeps no records. There is no database, no patient file and no persistence of
+any kind; the earlier description called it "Healthcare Records", which was wrong.
+
+The drug-conflict rules are a fixed table with no cited source, so they are not
+clinical guidance and must not be used to check a prescription. Real interactions
+depend on dose, route, duration, comorbidity and the patient in front of you.
+
+The GST figures are illustrative. They are not tax advice.
 
 Read [DISCLAIMER.md](../DISCLAIMER.md) before relying on any output.
 

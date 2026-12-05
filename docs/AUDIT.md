@@ -366,6 +366,16 @@ accreditation status in a status bar is a claim, not a decoration. Phase 2:
 replace it with the counts it actually knows ("11 panels · 5 standards · 3
 conflicts"), and move any compliance wording behind the checklist it describes.
 
+### O13. `find_database_path` had the build machine's drive letters in it — **fixed in 1.4.0**
+
+Two fallbacks pointed at `G:\WORK2\OUTPUT\` and `G:\WORK2\releases\vanish\`.
+Those paths exist on one machine in the world. Everywhere else they were two
+failed `exists()` calls per lookup, and they carried a developer's directory
+layout into a public repository.
+
+**Fixed.** The lookup now checks `databases/` beside the working directory, beside
+the executable, and beside its parent, which is where `vanish update` writes.
+
 ## Fixed as a licensing matter, not a code defect
 
 `Winapp2.ini` (1.8 MB, 4,105 entries) and `Winapp3.ini` (328 KB, 855 entries)

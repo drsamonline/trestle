@@ -4,9 +4,16 @@ Drop the Winapp2 cleaner databases here. `vanish` looks for them in this folder
 at runtime.
 
 ```
-.\scripts\fetch_databases.ps1              # Winapp2.ini
-.\scripts\fetch_databases.ps1 -Aggressive  # also Winapp3.ini
+vanish update               # Winapp2.ini
+vanish update --aggressive  # also Winapp3.ini
 ```
+
+The same thing is the Update Rules button in the `vanish` GUI. Both download from
+github.com/MoscaDotTo/Winapp2, check for the CC-BY-SA header, and only then
+replace the file.
+
+`scripts\fetch_databases.ps1` does the same job for a source checkout, where
+there is no built binary to run.
 
 ## Why these files are not in the repository
 

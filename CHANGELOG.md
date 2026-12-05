@@ -62,6 +62,45 @@ indeterminate bar and a status line, and colour the bar red on failure.
   exited zero. It says "finished successfully", which is what the exit code
   actually tells you.
 
+## 1.4.0 — 05/12/2026
+
+`vanish` can now fetch its own rule set, and the prose across the repository was
+rewritten to read like a person wrote it.
+
+### Added — `vanish update`
+
+The rule databases are not shipped with the app: Winapp2.ini is CC-BY-SA-4.0 and
+Winapp3.ini asks before it is redistributed. Downloading them for your own machine
+is what the licence allows, so `vanish update` does that from
+github.com/MoscaDotTo/Winapp2.
+
+- `vanish update` fetches Winapp2.ini; `vanish update --aggressive` also fetches
+  Winapp3.ini.
+- The file is downloaded to a staging name, checked for the CC-BY-SA header, and
+  only then moved into place. A proxy error page or a redirect never replaces a
+  working database.
+- Downloads go through `Invoke-WebRequest`. The workspace has no HTTP client and
+  adding one would pull a TLS stack into a tool that otherwise has none.
+- The GUI has an Update Rules button, and the group box it sits in says where the
+  files come from. Both the CLI and the GUI print the source and the licence, and
+  the GUI notes that Winapp3.ini is not fetched by default.
+
+### Fixed — a developer path in the database lookup
+
+`find_database_path` had two hardcoded fallbacks, `G:\WORK2\OUTPUT` and
+`G:\WORK2\releases\vanish`. They were the build machine's paths, they could not
+match on any other machine, and they did nothing except look odd in the source.
+Replaced with `databases/` beside the working directory, beside the executable,
+and beside its parent.
+
+### Changed — the writing
+
+The README, the landing page and the module docs were rewritten in a plainer
+voice. Removed: staged openers, "not X but Y" contrasts used for weight,
+one-line closers that repeated the point, "honestly" as an intensifier, and a
+five-step instruction list in PLAN.md that had been written as a task brief and
+had gone stale. Every number and claim is unchanged.
+
 ## Unreleased
 
 ### Added

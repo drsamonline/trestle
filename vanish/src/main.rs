@@ -69,6 +69,13 @@ enum Commands {
 
     /// Display cleaning history and total storage reclaimed
     History,
+
+    /// Download the newest Winapp2.ini from the project that maintains it
+    Update {
+        /// Also fetch Winapp3.ini, whose own header calls its entries dangerous
+        #[arg(long)]
+        aggressive: bool,
+    },
 }
 
 fn main() {
@@ -275,6 +282,27 @@ fn main() {
                         println!(" [{}] Reclaimed: {:>8.2} MB | Files: {:>5} | Entries: {:>3}", h.timestamp, mb, h.files_deleted, h.entries_cleaned);
                     }
                 }
+            }
+        }
+        Commands::Update { aggressive } => {
+            match update_databases(aggressive) {
+                Ok(list) => {
+                    if args.json {
+                        println!("{}", serde_json::to_string_pretty(&list).unwrap());
+                    } else {
+                        println!("=== Cleaner rule set updated ===");
+                        for u in &list {
+                            println!(
+                                "[+] {:<14} {:>6} entries  {:>7.1} KB  {}",
+                                u.name, u.entries, u.bytes as f64 / 1024.0, u.path
+                            );
+                        }
+                        println!();
+                        println!("Source: {} (CC-BY-SA-4.0)", list.first().map(|u| u.source.as_str()).unwrap_or("github.com/MoscaDotTo/Winapp2"));
+                        println!("Winapp3.ini contains entries its own maintainers call dangerous. Preview with 'vanish analyze' before cleaning.");
+                    }
+                }
+                Err(e) => { eprintln!("Error: {}", e); std::process::exit(1); }
             }
         }
     }
