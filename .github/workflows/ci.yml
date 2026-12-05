@@ -259,6 +259,34 @@ jobs:
           Write-Host "OK: rule set fetched, $entries sections"
           exit 0
 
+      # The twelve GUI binaries have never been run. Each one honours a
+      # <TOOL>_TEST_MODE variable that posts WM_CLOSE right after creation, so
+      # this creates a real window — WM_CREATE, every control, the DPI path —
+      # and closes it. A panic, a missing control or a bad scale factor fails here.
+      - name: Smoke — every GUI binary creates its window
+        shell: pwsh
+        run: |
+          $tools = @("frame","ignite","medix","purge","servant","sonar",
+                     "swift","titan","trim","unveil","uproot","vanish")
+          $failed = @()
+          foreach ($t in $tools) {
+            $env:Name = $t.ToUpper() + "_TEST_MODE"
+            Set-Item -Path "env:$($t.ToUpper())_TEST_MODE" -Value "1"
+            $exe = "target\release\$t-gui.exe"
+            $p = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden
+            if (-not $p.WaitForExit(20000)) {
+              try { $p.Kill() } catch {}
+              $failed += "$t (timed out)"
+            } elseif ($p.ExitCode -ne 0) {
+              $failed += "$t (exit $($p.ExitCode))"
+            } else {
+              Write-Host "  $t-gui opened and closed cleanly"
+            }
+            Remove-Item -Path "env:$($t.ToUpper())_TEST_MODE" -ErrorAction SilentlyContinue
+          }
+          if ($failed) { Write-Error "GUI smoke failed: $($failed -join ', ')"; exit 1 }
+          Write-Host "OK: 12 GUI binaries created their windows"
+
       - name: Upload smoke report
         if: always()
         uses: actions/upload-artifact@v4
