@@ -89,11 +89,9 @@ fn main() {
         ShowWindow(hwnd, 1);
         UpdateWindow(hwnd);
 
-        let mut msg: MSG = std::mem::zeroed();
-        while GetMessageW(&mut msg, 0, 0, 0) > 0 {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
+        // Routes every message through IsDialogMessageW first, so Tab and the
+        // arrow keys move between controls instead of doing nothing.
+        run_message_loop(hwnd);
     }
 }
 
@@ -227,7 +225,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                     append_log(EDIT_LOG, &format!("[*] Scanning subnet '{}' for active hosts...\r\n", sub.trim()));
                     set_statusbar_text(STATUSBAR, "Scanning network subnet...");
                     clear_listview(LV_HOSTS);
-                    match core::scan_subnet(sub.trim()) {
+                    begin_busy(hwnd, 0, STATUSBAR, "Sweeping the subnet for live hosts...");
+                    let outcome = core::scan_subnet(sub.trim());
+                    end_busy(hwnd, 0, STATUSBAR, outcome.is_ok(), "Finished");
+                    match outcome {
                         Ok(rep) => {
                             let alive_only = is_checked(CHK_ALIVE_ONLY);
                             let mut row_count = 0;
@@ -267,7 +268,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                             .collect();
                         append_log(EDIT_LOG, &format!("[*] Connecting to ports {:?} on host '{}'...\r\n", ports, target.trim()));
                         set_statusbar_text(STATUSBAR, &format!("Probing ports on {}...", target.trim()));
-                        match core::probe_ports(target.trim(), &ports) {
+                        begin_busy(hwnd, 0, STATUSBAR, "Probing TCP ports...");
+                        let outcome = core::probe_ports(target.trim(), &ports);
+                        end_busy(hwnd, 0, STATUSBAR, outcome.is_ok(), "Finished");
+                        match outcome {
                             Ok(open) => {
                                 if open.is_empty() {
                                     append_log(EDIT_LOG, &format!("[✓] Host '{}' responded: No probed ports open.\r\n", target.trim()));

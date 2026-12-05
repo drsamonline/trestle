@@ -91,11 +91,9 @@ fn main() {
         ShowWindow(hwnd, 1);
         UpdateWindow(hwnd);
 
-        let mut msg: MSG = std::mem::zeroed();
-        while GetMessageW(&mut msg, 0, 0, 0) > 0 {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
+        // Routes every message through IsDialogMessageW first, so Tab and the
+        // arrow keys move between controls instead of doing nothing.
+        run_message_loop(hwnd);
     }
 }
 
@@ -248,7 +246,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                     } else {
                         append_log(EDIT_LOG, &format!("[*] Extracting '{}' to '{}'...\r\n", src.trim(), dst.trim()));
                         set_statusbar_text(STATUSBAR, "Extracting payload...");
-                        match core::extract_archive(src.trim(), dst.trim()) {
+                        begin_busy(hwnd, 0, STATUSBAR, "Extracting...");
+                        let outcome = core::extract_archive(src.trim(), dst.trim());
+                        end_busy(hwnd, 0, STATUSBAR, outcome.is_ok(), "Finished");
+                        match outcome {
                             Ok(count) => {
                                 append_log(EDIT_LOG, &format!("[✓] Extraction finished: {} files successfully deployed to '{}'.\r\n", count, dst.trim()));
                                 set_statusbar_text(STATUSBAR, &format!("Extracted {} files successfully to {}", count, dst.trim()));

@@ -16,8 +16,10 @@ static mut STATUSBAR: HWND = 0;
 static mut CHK_ONLINE_REPAIR: HWND = 0;
 static mut CHK_SFC_VERIFY: HWND = 0;
 static mut CHK_RESET_BASE: HWND = 0;
+static mut PROGRESS: HWND = 0;
 static mut MAIN_HWND: HWND = 0;
 
+const ID_PROGRESS: usize = 503;
 const ID_BTN_SCAN: usize = 101;
 const ID_BTN_RESTORE: usize = 102;
 const ID_BTN_SFC: usize = 103;
@@ -99,11 +101,9 @@ fn main() {
         ShowWindow(hwnd, 1);
         UpdateWindow(hwnd);
 
-        let mut msg: MSG = std::mem::zeroed();
-        while GetMessageW(&mut msg, 0, 0, 0) > 0 {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
+        // Routes every message through IsDialogMessageW first, so Tab and the
+        // arrow keys move between controls instead of doing nothing.
+        run_message_loop(hwnd);
     }
 }
 
@@ -149,7 +149,12 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
 
             // Log Console
             create_label(hwnd, "DISM & SFC System Servicing Stream:", 16, 334, 280, 20, theme.font_semibold);
-            EDIT_LOG = create_log_terminal(hwnd, 502, 16, 356, 812, 280, theme.font_mono);
+            EDIT_LOG = create_log_terminal(hwnd, 502, 16, 356, 812, 208, theme.font_mono);
+
+            // Indeterminate progress for DISM/SFC, which run for minutes and
+            // report nothing until they return.
+            PROGRESS = create_progressbar(hwnd, ID_PROGRESS, 16, 572, 812, 10);
+            set_accessible_name(PROGRESS, "Servicing operation progress");
 
             // Bottom Status Bar
             STATUSBAR = create_statusbar(hwnd, 601, "Ready | Component Store State: Healthy | Sideload packages or backup third-party drivers", theme.font_regular);
@@ -226,7 +231,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
             match id {
                 ID_BTN_SCAN | ID_MENU_SCAN | IDM_VIEW_REFRESH => {
                     append_log(EDIT_LOG, "[*] Scanning Windows component store and system health status...\r\n");
+                    begin_busy(hwnd, PROGRESS, STATUSBAR, "dism /CheckHealth — reading the component store...");
                     let st = core::check_health();
+                    end_busy(hwnd, PROGRESS, STATUSBAR, st.component_store_healthy,
+                             if st.component_store_healthy { "Component store: healthy" } else { "Component store: degraded" });
                     append_log(EDIT_LOG, "=== COMPONENT STORE STATUS ===\r\n");
                     append_log(EDIT_LOG, &format!("OS Edition:          {}\r\n", st.os_edition));
                     append_log(EDIT_LOG, &format!("Component Store:     {}\r\n", if st.component_store_healthy { "HEALTHY" } else { "DEGRADED" }));
@@ -239,10 +247,13 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                 ID_BTN_RESTORE | ID_MENU_RESTORE => {
                     append_log(EDIT_LOG, "[*] Running DISM /Online /Cleanup-Image /RestoreHealth (this may take a few moments)...\r\n");
                     set_statusbar_text(STATUSBAR, "DISM RestoreHealth in progress...");
-                    match core::dism_restore_health() {
+                    begin_busy(hwnd, PROGRESS, STATUSBAR, "DISM /RestoreHealth — this can take several minutes...");
+                    let outcome = core::dism_restore_health();
+                    end_busy(hwnd, PROGRESS, STATUSBAR, outcome.is_ok(), "Finished");
+                    match outcome {
                         Ok(msg) => {
                             append_log(EDIT_LOG, &format!("[✓] {}\r\n", msg));
-                            set_statusbar_text(STATUSBAR, "Component store restored to 100% integrity");
+                            set_statusbar_text(STATUSBAR, "DISM RestoreHealth finished successfully");
                         }
                         Err(e) => {
                             append_log(EDIT_LOG, &format!("[!] DISM error: {}\r\n", e));
@@ -253,7 +264,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                 ID_BTN_SFC | ID_MENU_SFC => {
                     append_log(EDIT_LOG, "[*] Running System File Checker (sfc /scannow)...\r\n");
                     set_statusbar_text(STATUSBAR, "SFC verification scan in progress...");
-                    match core::run_sfc_scan() {
+                    begin_busy(hwnd, PROGRESS, STATUSBAR, "sfc /scannow — this usually takes 5 to 20 minutes...");
+                    let outcome = core::run_sfc_scan();
+                    end_busy(hwnd, PROGRESS, STATUSBAR, outcome.is_ok(), "Finished");
+                    match outcome {
                         Ok(msg) => {
                             append_log(EDIT_LOG, &format!("[✓] {}\r\n", msg));
                             set_statusbar_text(STATUSBAR, "SFC integrity scan completed");
@@ -267,7 +281,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                 ID_BTN_CLEAN_SXS | ID_MENU_CLEAN => {
                     append_log(EDIT_LOG, "[*] Starting WinSxS component store cleanup...\r\n");
                     set_statusbar_text(STATUSBAR, "Cleaning obsolete WinSxS components...");
-                    match core::cleanup_winsxs() {
+                    begin_busy(hwnd, PROGRESS, STATUSBAR, "DISM /StartComponentCleanup — this can take several minutes...");
+                    let outcome = core::cleanup_winsxs();
+                    end_busy(hwnd, PROGRESS, STATUSBAR, outcome.is_ok(), "Finished");
+                    match outcome {
                         Ok(mb) => {
                             append_log(EDIT_LOG, &format!("[✓] WinSxS component cleanup completed. Reclaimed {} MB.\r\n", mb));
                             set_statusbar_text(STATUSBAR, &format!("Cleaned WinSxS: {} MB reclaimed", mb));
@@ -293,7 +310,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                     } else {
                         append_log(EDIT_LOG, &format!("[*] Provisioning package '{}'...\r\n", pkg.trim()));
                         set_statusbar_text(STATUSBAR, "Provisioning AppX package...");
-                        match core::sideload_appx(pkg.trim()) {
+                        begin_busy(hwnd, PROGRESS, STATUSBAR, "Registering the package...");
+                        let outcome = core::sideload_appx(pkg.trim());
+                        end_busy(hwnd, PROGRESS, STATUSBAR, outcome.is_ok(), "Finished");
+                        match outcome {
                             Ok(msg) => {
                                 append_log(EDIT_LOG, &format!("[✓] {}\r\n", msg));
                                 set_statusbar_text(STATUSBAR, "AppX package registered successfully");
@@ -318,7 +338,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                     } else {
                         append_log(EDIT_LOG, &format!("[*] Exporting third-party drivers to '{}'...\r\n", dir.trim()));
                         set_statusbar_text(STATUSBAR, "Exporting device drivers...");
-                        match core::export_drivers(dir.trim()) {
+                        begin_busy(hwnd, PROGRESS, STATUSBAR, "Exporting driver packages...");
+                        let outcome = core::export_drivers(dir.trim());
+                        end_busy(hwnd, PROGRESS, STATUSBAR, outcome.is_ok(), "Finished");
+                        match outcome {
                             Ok(count) => {
                                 append_log(EDIT_LOG, &format!("[✓] Successfully exported {} driver packages to '{}'.\r\n", count, dir.trim()));
                                 set_statusbar_text(STATUSBAR, &format!("Exported {} drivers to {}", count, dir.trim()));

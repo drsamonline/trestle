@@ -93,11 +93,9 @@ fn main() {
         ShowWindow(hwnd, 1);
         UpdateWindow(hwnd);
 
-        let mut msg: MSG = std::mem::zeroed();
-        while GetMessageW(&mut msg, 0, 0, 0) > 0 {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
+        // Routes every message through IsDialogMessageW first, so Tab and the
+        // arrow keys move between controls instead of doing nothing.
+        run_message_loop(hwnd);
     }
 }
 

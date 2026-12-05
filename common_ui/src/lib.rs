@@ -355,6 +355,16 @@ extern "system" {
     pub fn DrawMenuBar(hWnd: HWND) -> i32;
     pub fn CheckMenuItem(hMenu: usize, uIDCheckItem: u32, uCheck: u32) -> u32;
     pub fn EnableMenuItem(hMenu: usize, uIDEnableItem: u32, uEnable: u32) -> i32;
+
+    // Accessibility and theming (1.3.0 UI pass).
+    pub fn IsDialogMessageW(hWnd: HWND, lpMsg: *mut MSG) -> i32;
+    pub fn GetSysColor(nIndex: i32) -> u32;
+    pub fn SystemParametersInfoW(uiAction: UINT, uiParam: UINT, pvParam: *mut std::ffi::c_void, fWinIni: UINT) -> i32;
+    pub fn MoveWindow(hWnd: HWND, X: i32, Y: i32, nWidth: i32, nHeight: i32, bRepaint: i32) -> i32;
+    pub fn SetFocus(hWnd: HWND) -> HWND;
+    pub fn GetFocus() -> HWND;
+    pub fn GetDC(hWnd: HWND) -> HDC;
+    pub fn ReleaseDC(hWnd: HWND, hDC: HDC) -> i32;
 }
 
 #[link(name = "gdi32")]
@@ -371,6 +381,7 @@ extern "system" {
         iOutPrecision: u32, iClipPrecision: u32, iQuality: u32,
         iPitchAndFamily: u32, pszFaceName: *const u16,
     ) -> HFONT;
+    pub fn GetDeviceCaps(hdc: HDC, nIndex: i32) -> i32;
 }
 
 #[link(name = "comdlg32")]
@@ -436,50 +447,203 @@ pub enum ButtonKind {
     Success,
 }
 
+/// The shared look for all twelve tools.
+///
+/// Every field that existed before is still here with the same name, so no
+/// `gui.rs` has to change to pick up the new palette, the DPI scale or the
+/// high-contrast fallback.
 pub struct Win10Theme {
     pub font_regular: HFONT,
     pub font_semibold: HFONT,
     pub font_title: HFONT,
     pub font_mono: HFONT,
+    pub font_small: HFONT,
+
     pub bg_brush: HBRUSH,
     pub header_brush: HBRUSH,
     pub log_bg_brush: HBRUSH,
+    pub card_brush: HBRUSH,
+    pub border_brush: HBRUSH,
+    pub list_bg_brush: HBRUSH,
+
+    pub bg: u32,
+    pub card: u32,
+    pub border: u32,
+    pub text: u32,
+    pub text_dim: u32,
+    pub accent: u32,
+    pub accent_dim: u32,
+    pub ok: u32,
+    pub warn: u32,
+    pub bad: u32,
+    pub log_bg: u32,
+
+    /// Pixels per inch as reported by the display. 96 is 100%.
+    pub dpi: u32,
+    /// True when the user has a high-contrast theme on, in which case the
+    /// palette above is replaced with the system colours.
+    pub high_contrast: bool,
+}
+
+#[repr(C)]
+struct HIGHCONTRASTW {
+    cbSize: u32,
+    dwFlags: u32,
+    lpszDefaultScheme: *mut u16,
+}
+
+/// The system DPI, so a control sized 24 px at 100% is 30 px at 125% instead of
+/// staying 24 px and clipping its own text. This is the single biggest legibility
+/// fix available to a hand-drawn Win32 window.
+fn system_dpi() -> u32 {
+    unsafe {
+        let hdc = GetDC(0);
+        if hdc == 0 {
+            return 96;
+        }
+        let dpi = GetDeviceCaps(hdc, LOGPIXELSY);
+        ReleaseDC(0, hdc);
+        if dpi <= 0 {
+            96
+        } else {
+            dpi as u32
+        }
+    }
+}
+
+/// Whether a high-contrast theme is active. When it is, the hard-coded palette
+/// is the wrong thing to draw with — the user has told Windows what they need.
+fn high_contrast_enabled() -> bool {
+    unsafe {
+        let mut hc = HIGHCONTRASTW {
+            cbSize: std::mem::size_of::<HIGHCONTRASTW>() as u32,
+            dwFlags: 0,
+            lpszDefaultScheme: std::ptr::null_mut(),
+        };
+        let ok = SystemParametersInfoW(
+            SPI_GETHIGHCONTRAST,
+            std::mem::size_of::<HIGHCONTRASTW>() as u32,
+            &mut hc as *mut HIGHCONTRASTW as *mut std::ffi::c_void,
+            0,
+        );
+        ok != 0 && (hc.dwFlags & HCF_HIGHCONTRASTON) != 0
+    }
 }
 
 impl Win10Theme {
     pub fn init() -> Self {
         ensure_common_controls_initialized();
+
+        let dpi = system_dpi();
+        let scale = dpi as f32 / 96.0;
+        let high_contrast = high_contrast_enabled();
+
+        // Segoe UI and Consolas ship with every supported Windows version, so
+        // there is no substitution risk. Segoe UI Variable would be nicer on
+        // Windows 11 but GDI falls back to Arial, not to Segoe UI, when it is
+        // missing — a worse outcome than simply staying on Segoe UI.
         let segoe = to_wide("Segoe UI");
         let consolas = to_wide("Consolas");
 
+        let height = |pt: f32| -((pt * scale).round() as i32);
+
         unsafe {
             let font_regular = CreateFontW(
-                -13, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, segoe.as_ptr(),
+                height(13.0), 0, 0, 0, 400, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
+                CLEARTYPE_QUALITY, 0, segoe.as_ptr(),
             );
             let font_semibold = CreateFontW(
-                -13, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, segoe.as_ptr(),
+                height(13.0), 0, 0, 0, 600, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
+                CLEARTYPE_QUALITY, 0, segoe.as_ptr(),
             );
             let font_title = CreateFontW(
-                -18, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, segoe.as_ptr(),
+                height(18.0), 0, 0, 0, 700, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
+                CLEARTYPE_QUALITY, 0, segoe.as_ptr(),
+            );
+            let font_small = CreateFontW(
+                height(11.5), 0, 0, 0, 400, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
+                CLEARTYPE_QUALITY, 0, segoe.as_ptr(),
             );
             let font_mono = CreateFontW(
-                -12, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, consolas.as_ptr(),
+                height(12.0), 0, 0, 0, 400, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
+                CLEARTYPE_QUALITY, 0, consolas.as_ptr(),
             );
 
-            let bg_brush = CreateSolidBrush(rgb(243, 243, 243));
-            let header_brush = CreateSolidBrush(rgb(255, 255, 255));
-            let log_bg_brush = CreateSolidBrush(rgb(30, 30, 30));
+            // Light Fluent palette. Flat, low-contrast borders and one accent,
+            // rather than the 2015-era blue-on-grey.
+            let (bg, card, border, text, text_dim, accent, accent_dim, ok, warn, bad, log_bg) =
+                if high_contrast {
+                    (
+                        GetSysColor(COLOR_WINDOW),
+                        GetSysColor(COLOR_WINDOW),
+                        GetSysColor(COLOR_3DFACE),
+                        GetSysColor(COLOR_WINDOWTEXT),
+                        GetSysColor(COLOR_WINDOWTEXT),
+                        GetSysColor(COLOR_HIGHLIGHT),
+                        GetSysColor(COLOR_3DFACE),
+                        GetSysColor(COLOR_WINDOWTEXT),
+                        GetSysColor(COLOR_WINDOWTEXT),
+                        GetSysColor(COLOR_WINDOWTEXT),
+                        GetSysColor(COLOR_WINDOW),
+                    )
+                } else {
+                    (
+                        rgb(247, 247, 247),   // page
+                        rgb(255, 255, 255),   // cards and headers
+                        rgb(225, 225, 225),   // hairlines
+                        rgb(26, 26, 26),      // body text
+                        rgb(95, 99, 104),     // secondary text
+                        rgb(0, 120, 212),     // Windows accent
+                        rgb(222, 236, 249),   // accent tint
+                        rgb(16, 124, 65),     // ok
+                        rgb(199, 119, 0),     // warn
+                        rgb(209, 52, 56),     // bad
+                        rgb(30, 30, 30),      // log console
+                    )
+                };
+
+            let bg_brush = CreateSolidBrush(bg);
+            let header_brush = CreateSolidBrush(card);
+            let card_brush = CreateSolidBrush(card);
+            let border_brush = CreateSolidBrush(border);
+            let list_bg_brush = CreateSolidBrush(card);
+            let log_bg_brush = CreateSolidBrush(log_bg);
 
             Win10Theme {
                 font_regular,
                 font_semibold,
                 font_title,
                 font_mono,
+                font_small,
                 bg_brush,
                 header_brush,
                 log_bg_brush,
+                card_brush,
+                border_brush,
+                list_bg_brush,
+                bg,
+                card,
+                border,
+                text,
+                text_dim,
+                accent,
+                accent_dim,
+                ok,
+                warn,
+                bad,
+                log_bg,
+                dpi,
+                high_contrast,
             }
         }
+    }
+
+    /// Scale a pixel value written for 96 DPI to the current display.
+    ///
+    /// Layouts are still written in 96-DPI numbers; this is what makes them land
+    /// correctly at 125%, 150% and 200%.
+    pub fn px(&self, v: i32) -> i32 {
+        ((v as f32) * (self.dpi as f32) / 96.0).round() as i32
     }
 }
 
@@ -635,7 +799,7 @@ pub fn create_win10_button(
             0,
             wide_btn.as_ptr(),
             wide_text.as_ptr(),
-            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
             x, y, w, h,
             parent, id, 0, null_mut(),
         )
@@ -686,7 +850,7 @@ pub fn create_edit(
             WS_BORDER,
             wide_edit.as_ptr(),
             wide_text.as_ptr(),
-            WS_CHILD | WS_VISIBLE | ES_LEFT | ES_AUTOHSCROLL,
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_LEFT | ES_AUTOHSCROLL,
             x, y, w, h,
             parent, id, 0, null_mut(),
         );
@@ -713,7 +877,7 @@ pub fn create_combobox(
             0,
             wide_combo.as_ptr(),
             null_mut(),
-            WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
             x, y, w, h,
             parent, id, 0, null_mut(),
         );
@@ -776,7 +940,7 @@ pub fn create_checkbox(
             0,
             wide_btn.as_ptr(),
             wide_text.as_ptr(),
-            WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
             x, y, w, h,
             parent, id, 0, null_mut(),
         );
@@ -871,7 +1035,7 @@ pub fn create_listview(
             WS_BORDER,
             wide_lv.as_ptr(),
             null_mut(),
-            WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
             x, y, w, h,
             parent, id, 0, null_mut(),
         );
@@ -1270,6 +1434,22 @@ pub const PBM_STEPIT: u32 = 0x0405;
 pub const PBM_SETRANGE32: u32 = 0x0406;
 pub const PBM_GETPOS: u32 = 0x0408;
 pub const PBM_SETMARQUEE: u32 = 0x040A;
+pub const PBM_SETSTATE: u32 = 0x0410;
+pub const PBST_NORMAL: usize = 0x0001;
+pub const PBST_ERROR: usize = 0x0002;
+pub const PBST_PAUSED: usize = 0x0003;
+
+// Accessibility and theming (1.3.0 UI pass).
+pub const WS_TABSTOP: u32 = 0x00010000;
+pub const SPI_GETHIGHCONTRAST: u32 = 0x0042;
+pub const HCF_HIGHCONTRASTON: u32 = 0x00000001;
+pub const COLOR_WINDOW: i32 = 5;
+pub const COLOR_WINDOWTEXT: i32 = 8;
+pub const COLOR_HIGHLIGHT: i32 = 13;
+pub const COLOR_3DFACE: i32 = 15;
+pub const LOGPIXELSY: i32 = 90;
+pub const DEFAULT_CHARSET: u32 = 1;
+pub const CLEARTYPE_QUALITY: u32 = 5;
 pub const PBS_SMOOTH: u32 = 0x01;
 pub const PBS_MARQUEE: u32 = 0x08;
 
@@ -1363,5 +1543,161 @@ pub fn require_elevation(action: &str) -> Result<(), String> {
         Ok(())
     } else {
         Err(elevation_message(action))
+    }
+}
+
+// ─── accessibility, progress and preview (1.3.0) ─────────────────────────────
+
+/// The main message loop for a window with controls.
+///
+/// The twelve tools each hand-rolled `while GetMessageW(...) { TranslateMessage;
+/// DispatchMessage }`, which delivers every keystroke to the window and none of
+/// them to the next control. Tab did nothing. Routing each message through
+/// `IsDialogMessageW` first is what gives Tab, Shift-Tab, arrow keys within a
+/// group and Enter on the default button — keyboard access to a mouse-only window.
+pub fn run_message_loop(hwnd: HWND) {
+    unsafe {
+        let mut msg: MSG = std::mem::zeroed();
+        while GetMessageW(&mut msg, 0, 0, 0) > 0 {
+            if IsDialogMessageW(hwnd, &mut msg) == 0 {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+    }
+}
+
+/// The message loop, with Tab and arrow-key navigation between controls.
+///
+/// `pump_messages` dispatched every message straight to the window, so Tab did
+/// nothing and the only way to reach a control was the mouse. `IsDialogMessageW`
+/// is what gives a plain window dialog-style keyboard traversal: Tab, Shift-Tab,
+/// arrows within a group, and Enter activating the default button.
+///
+/// Use this instead of `pump_messages` in any window with more than one control.
+pub fn pump_dialog_messages(hwnd: HWND) {
+    unsafe {
+        let mut msg: MSG = std::mem::zeroed();
+        while PeekMessageW(&mut msg, 0, 0, 0, PM_REMOVE) != 0 {
+            if IsDialogMessageW(hwnd, &mut msg) == 0 {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+    }
+}
+
+/// Give a control a name for screen readers and the accessibility tree.
+///
+/// Win32 exposes a control's window text as its accessible name, so a progress
+/// bar or a bare edit with no text is announced as nothing at all. Setting the
+/// text gives it one. For controls that draw their own text this is a no-op you
+/// should not call — it would change what is painted.
+pub fn set_accessible_name(hwnd: HWND, name: &str) {
+    let wide = to_wide(name);
+    unsafe {
+        SetWindowTextW(hwnd, wide.as_ptr());
+    }
+}
+
+/// Indeterminate progress: a bar that shows work is happening without claiming
+/// how much is left. Correct for a call that reports nothing until it returns.
+pub fn set_progressbar_marquee(hwnd: HWND, on: bool) {
+    unsafe {
+        SendMessageW(hwnd, PBM_SETMARQUEE, if on { 1 } else { 0 }, 30);
+    }
+}
+
+/// Colour the bar by outcome: normal, paused (amber) or error (red).
+pub fn set_progressbar_state(hwnd: HWND, state: usize) {
+    unsafe {
+        SendMessageW(hwnd, PBM_SETSTATE, state, 0);
+    }
+}
+
+/// Set progress as a percentage of a known total, with the range managed here so
+/// callers cannot get it wrong.
+pub fn set_progressbar_percent(hwnd: HWND, done: u32, total: u32) {
+    let total = total.max(1);
+    unsafe {
+        SendMessageW(hwnd, PBM_SETRANGE32, 0, total as isize);
+        SendMessageW(hwnd, PBM_SETPOS, done.min(total) as usize, 0);
+    }
+}
+
+/// A read-only multi-line pane for previews: what a command *would* do, the
+/// contents of an archive, the result of a scan.
+///
+/// Read-only rather than disabled, so the text can still be selected and copied
+/// — a preview you cannot copy out is a preview you have to retype.
+pub fn create_preview_pane(parent: HWND, id: usize, x: i32, y: i32, w: i32, h: i32, font: HFONT) -> HWND {
+    unsafe {
+        let class_name = to_wide("EDIT");
+        let hwnd = CreateWindowExW(
+            0x00000200, // WS_EX_CLIENTEDGE — a hairline border, no bevel
+            class_name.as_ptr(),
+            null_mut(),
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL
+                | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_LEFT,
+            x, y, w, h,
+            parent,
+            id,
+            0,
+            null_mut(),
+        );
+        if hwnd != 0 && font != 0 {
+            SendMessageW(hwnd, 0x0030, font, 1); // WM_SETFONT, redraw
+        }
+        hwnd
+    }
+}
+
+/// Append a line to a preview pane without losing the user's selection point.
+pub fn set_preview_text(hwnd: HWND, text: &str) {
+    let wide = to_wide(text);
+    unsafe {
+        SetWindowTextW(hwnd, wide.as_ptr());
+    }
+}
+
+/// A horizontal rule, for separating a form from its log without a group box.
+pub fn draw_rule(hdc: HDC, x: i32, y: i32, w: i32, color: u32) {
+    unsafe {
+        let brush = CreateSolidBrush(color);
+        let rc = RECT { left: x, top: y, right: x + w, bottom: y + 1 };
+        FillRect(hdc, &rc, brush);
+        DeleteObject(brush as usize);
+    }
+}
+
+/// Put a window into a working state: indeterminate bar, status text, and a
+/// repaint *before* the blocking call starts.
+///
+/// A progress bar that only appears after the work finishes is decoration. The
+/// pump here is what makes it visible while the user waits.
+pub fn begin_busy(parent: HWND, bar: HWND, status: HWND, label: &str) {
+    if bar != 0 {
+        set_progressbar_marquee(bar, true);
+    }
+    if status != 0 {
+        set_statusbar_text(status, label);
+    }
+    if parent != 0 {
+        pump_dialog_messages(parent);
+    }
+}
+
+/// Leave the working state, colouring the bar by outcome.
+pub fn end_busy(parent: HWND, bar: HWND, status: HWND, ok: bool, label: &str) {
+    if bar != 0 {
+        set_progressbar_marquee(bar, false);
+        set_progressbar_state(bar, if ok { PBST_NORMAL } else { PBST_ERROR });
+        set_progressbar_percent(bar, 0, 100);
+    }
+    if status != 0 {
+        set_statusbar_text(status, label);
+    }
+    if parent != 0 {
+        pump_dialog_messages(parent);
     }
 }

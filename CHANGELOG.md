@@ -2,6 +2,63 @@
 
 All notable changes to this project. Dates are dd/mm/yyyy.
 
+## 1.3.0 — 05/12/2026
+
+The UI pass: one modern theme for all twelve tools, keyboard access everywhere,
+and real progress feedback on the operations that run for minutes.
+
+### Changed — the shared theme
+
+`Win10Theme` keeps every field it had, so no `gui.rs` had to change to pick this
+up, and gains a flat Fluent light palette, a DPI scale, a secondary text colour,
+semantic colours (ok / warn / bad) and two more brushes.
+
+- **DPI-aware fonts.** Sizes are scaled by the display's DPI, read from
+  `GetDeviceCaps(LOGPIXELSY)`. Before this, 13 px text stayed 13 px at 150% and
+  was unreadable; now it is 20 px. `theme.px(24)` scales any layout number the
+  same way, ready for the full layout pass.
+- **High-contrast fallback.** If the user has a high-contrast theme on,
+  `SystemParametersInfoW(SPI_GETHIGHCONTRAST)` is checked and the palette is
+  replaced with the system colours. A hand-picked palette is the wrong thing to
+  draw with when someone has told Windows what they need.
+- ClearType quality and a proper default charset instead of `DEFAULT_GUI_FONT`
+  fallbacks.
+
+### Changed — keyboard access
+
+Every GUI hand-rolled `while GetMessageW { TranslateMessage; DispatchMessage }`,
+which delivers every keystroke to the window and none to the next control: **Tab
+did nothing**. All twelve now call `common_ui::run_message_loop`, which routes
+each message through `IsDialogMessageW` first. Tab, Shift-Tab, arrow keys within
+a group and Enter on the default button now work. Interactive controls also carry
+`WS_TABSTOP`, without which the traversal has nothing to visit.
+
+### Added — progress, status and previews
+
+- `begin_busy` / `end_busy`: indeterminate bar, status text, and a repaint
+  *before* the blocking call, so the bar is visible while the user waits instead
+  of appearing after the work is done. The bar is coloured by outcome on exit.
+- `set_progressbar_marquee`, `set_progressbar_state`, `set_progressbar_percent`.
+- `create_preview_pane`: a read-only, selectable multi-line pane for previews.
+  Read-only rather than disabled, so the text can be copied out.
+- `set_accessible_name`: Win32 exposes a control's window text as its accessible
+  name, so a progress bar with no text is announced as nothing.
+- `draw_rule` for hairline separators.
+
+**`servant` got a progress bar**, because DISM and SFC run for minutes and
+reported nothing until they returned. All six of its operations now show an
+indeterminate bar and a status line, and colour the bar red on failure.
+`sonar`, `swift` and `unveil` report the same way through the status bar.
+
+### Fixed
+
+- `swift`'s GUI asked for `sync --mode mirror`. Mirror was never implemented —
+  the mode string was ignored — and since 1.2.0 an unknown mode is an error, so
+  the button would have started failing. It now asks for `sync`.
+- `servant` said "Component store restored to 100% integrity" whenever DISM
+  exited zero. It says "finished successfully", which is what the exit code
+  actually tells you.
+
 ## Unreleased
 
 ### Added

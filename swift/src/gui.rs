@@ -94,11 +94,9 @@ fn main() {
         ShowWindow(hwnd, 1);
         UpdateWindow(hwnd);
 
-        let mut msg: MSG = std::mem::zeroed();
-        while GetMessageW(&mut msg, 0, 0, 0) > 0 {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
+        // Routes every message through IsDialogMessageW first, so Tab and the
+        // arrow keys move between controls instead of doing nothing.
+        run_message_loop(hwnd);
     }
 }
 
@@ -247,7 +245,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                         let verify = is_checked(CHK_VERIFY);
                         append_log(EDIT_LOG, &format!("[*] Executing unbuffered copy: '{}' -> '{}'...\r\n", src.trim(), dst.trim()));
                         set_statusbar_text(STATUSBAR, "Transferring file...");
-                        match core::copy_files(src.trim(), dst.trim(), verify) {
+                        begin_busy(hwnd, 0, STATUSBAR, "Copying...");
+                        let outcome = core::copy_files(src.trim(), dst.trim(), verify);
+                        end_busy(hwnd, 0, STATUSBAR, outcome.is_ok(), "Finished");
+                        match outcome {
                             Ok(metrics) => {
                                 append_log(EDIT_LOG, &format!(
                                     "[✓] Success: Transferred {} bytes in {:.3}s ({:.2} MB/s) [Verified: {}].\r\n",
@@ -276,7 +277,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                     } else {
                         append_log(EDIT_LOG, &format!("[*] Mirror synchronizing '{}' ===> '{}'...\r\n", src.trim(), dst.trim()));
                         set_statusbar_text(STATUSBAR, "Synchronizing directory tree...");
-                        match core::sync_directories(src.trim(), dst.trim(), "mirror") {
+                        begin_busy(hwnd, 0, STATUSBAR, "Comparing and synchronising...");
+                        let outcome = core::sync_directories(src.trim(), dst.trim(), "sync");
+                        end_busy(hwnd, 0, STATUSBAR, outcome.is_ok(), "Finished");
+                        match outcome {
                             Ok(msg) => {
                                 append_log(EDIT_LOG, &format!("[✓] {}\r\n", msg));
                                 let row = add_listview_row(LV_MANIFEST, 0, "Sync");
