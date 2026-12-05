@@ -149,7 +149,7 @@ pub fn copy_files(src: &str, dst: &str, verify: bool) -> Result<CopyMetrics, Str
     }
     let dst_root = Path::new(dst);
     std::fs::create_dir_all(dst_root)
-        .map_err(|e| format!("Cannot create {}: {}", dst.display(), e))?;
+        .map_err(|e| format!("Cannot create {}: {}", dst_root.display(), e))?;
 
     let mut jobs: Vec<(std::path::PathBuf, std::path::PathBuf)> = Vec::with_capacity(files.len());
     for f in &files {
