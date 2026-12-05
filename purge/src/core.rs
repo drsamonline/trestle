@@ -315,29 +315,77 @@ pub fn decouple_xbox_services() -> Result<PurgeActionResult, String> {
         }
     }
     Ok(PurgeActionResult {
-        success: true,
+        success: count > 0,
         message: format!("Xbox background services decoupled ({}/{} disabled).", count, targets.len()),
         affected_items: count,
     })
 }
 
+/// How many installed packages match a mask right now.
+fn count_matching_packages(mask: &str) -> usize {
+    let cmd = format!("@(Get-AppxPackage -AllUsers *{}*).Count", mask);
+    match Command::new("powershell.exe")
+        .args(&["-NoProfile", "-NonInteractive", "-Command", &cmd])
+        .output()
+    {
+        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).trim().parse().unwrap_or(0),
+        _ => 0,
+    }
+}
+
+/// Remove packages matching each mask, and report how many actually went.
+///
+/// This used to count a mask as "removed" when PowerShell exited 0. With
+/// `-ErrorAction SilentlyContinue` that happens even when nothing matched, so a
+/// filter that hit nothing still incremented the total. It now counts the
+/// packages before and after and reports the difference.
 pub fn purge_bloat_packages(package_filter: Option<&str>) -> Result<PurgeActionResult, String> {
     let filter = package_filter.unwrap_or("Microsoft.BingNews, Microsoft.GetHelp, Microsoft.WindowsFeedbackHub");
-    let mut removed = 0;
     let pkgs: Vec<&str> = filter.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
 
+    let mut removed = 0usize;
+    let mut seen = 0usize;
+    let mut results = Vec::new();
+
     for pkg in &pkgs {
-        let cmd = format!("Get-AppxPackage -AllUsers *{}* | Remove-AppxPackage -ErrorAction SilentlyContinue", pkg);
-        if let Ok(out) = Command::new("powershell.exe").args(&["-NoProfile", "-Command", &cmd]).output() {
-            if out.status.success() {
-                removed += 1;
-            }
+        let before = count_matching_packages(pkg);
+        seen += before;
+        if before == 0 {
+            results.push(format!("{}: no match", pkg));
+            continue;
+        }
+
+        let cmd = format!(
+            "Get-AppxPackage -AllUsers *{}* | Remove-AppxPackage -ErrorAction SilentlyContinue",
+            pkg
+        );
+        let ran = Command::new("powershell.exe")
+            .args(&["-NoProfile", "-NonInteractive", "-Command", &cmd])
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+
+        let after = count_matching_packages(pkg);
+        let gone = before.saturating_sub(after);
+        removed += gone;
+
+        if gone > 0 {
+            results.push(format!("{}: removed {}", pkg, gone));
+        } else if ran {
+            results.push(format!("{}: {} still installed (needs elevation)", pkg, after));
+        } else {
+            results.push(format!("{}: PowerShell failed", pkg));
         }
     }
 
     Ok(PurgeActionResult {
-        success: true,
-        message: format!("Processed bloat package removal for {} package masks (Command issued for {} items).", pkgs.len(), removed),
+        success: removed > 0,
+        message: format!(
+            "Removed {} of {} matching package(s): {}",
+            removed,
+            seen,
+            results.join(", ")
+        ),
         affected_items: removed,
     })
 }

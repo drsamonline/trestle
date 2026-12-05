@@ -188,6 +188,22 @@ strings, not verified keys — that stays open as **O4**.
 
 ---
 
+## Found by the 1.16.0 sweep — fixed
+
+### O16. `purge packages` counted commands, not packages
+
+It incremented its total when PowerShell exited 0. The command it runs is
+`Get-AppxPackage -AllUsers *mask* | Remove-AppxPackage -ErrorAction SilentlyContinue`,
+and with `-ErrorAction SilentlyContinue` that exits 0 even when nothing matched —
+so a filter that hit nothing still reported a removal.
+
+It now counts matching packages before and after each mask and reports the
+difference, and names the masks that matched nothing. `success` is true only when
+something actually went.
+
+`decouple_xbox_services` reported `success: true` with a count of zero in its own
+message; it reports the count now.
+
 ## Found by the 1.15.0 sweep — fixed
 
 The audit was re-run over the code that had changed since 1.0.0. Four more places
