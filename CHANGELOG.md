@@ -62,6 +62,30 @@ indeterminate bar and a status line, and colour the bar red on failure.
   exited zero. It says "finished successfully", which is what the exit code
   actually tells you.
 
+## 1.6.1 — 05/12/2026
+
+CI now opens all twelve GUI binaries once. It found a startup hang in the first
+run.
+
+### Fixed — `servant` could not paint until DISM returned
+
+Its `WM_CREATE` called `check_health()`, which since 1.0.0 runs
+`dism /Online /Cleanup-Image /CheckHealth` and walks WinSxS. The window waited
+for DISM before drawing, and on a non-elevated account that is not quick. The
+smoke run caught it as a 20-second timeout while the other eleven opened in under
+a second; it now opens in 0.1s.
+
+The status bar also read "Component Store State: Healthy" before anything had
+been checked. Both now say the store has not been read yet, and the Scan Health
+button is what reads it.
+
+### Added — a GUI smoke test
+
+Each GUI honours a `<TOOL>_TEST_MODE` variable that posts `WM_CLOSE` immediately
+after creation. CI sets it and runs each binary, which exercises `WM_CREATE`,
+every control, the DPI path and the message loop. Twelve binaries that had never
+been executed are now executed on every push.
+
 ## 1.6.0 — 05/12/2026
 
 The window now draws at the display's real resolution instead of being stretched.
