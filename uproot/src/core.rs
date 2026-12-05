@@ -240,7 +240,14 @@ fn is_deletable(path: &Path) -> bool {
     }
     roots.iter().any(|root| {
         let root = root.trim_end_matches('\\');
-        candidate.starts_with(root) && candidate.trim_end_matches('\\') != root
+        if !candidate.starts_with(root) {
+            return false;
+        }
+        // A plain starts_with makes "AppData\\LocalBackup" look like it is
+        // inside "AppData\\Local". What follows the root has to be a separator,
+        // and there has to be something after it.
+        let rest = &candidate[root.len()..];
+        rest.starts_with('\\') && rest.trim_matches('\\').len() > 0
     })
 }
 
