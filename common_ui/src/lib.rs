@@ -398,6 +398,14 @@ extern "system" {
     pub fn DragAcceptFiles(hWnd: HWND, fAccept: i32);
     pub fn DragQueryFileW(hDrop: usize, iFile: UINT, lpszFile: *mut u16, cch: UINT) -> UINT;
     pub fn DragFinish(hDrop: usize);
+    pub fn ShellExecuteW(
+        hwnd: HWND,
+        lpOperation: *const u16,
+        lpFile: *const u16,
+        lpParameters: *const u16,
+        lpDirectory: *const u16,
+        nShowCmd: i32,
+    ) -> isize;
 }
 
 #[link(name = "ole32")]
@@ -1751,5 +1759,54 @@ pub fn end_busy(parent: HWND, bar: HWND, status: HWND, ok: bool, label: &str) {
     }
     if parent != 0 {
         pump_dialog_messages(parent);
+    }
+}
+
+// ─── elevation relaunch ──────────────────────────────────────────────────────
+
+/// Ask Windows to start this executable again, elevated, with `args`.
+///
+/// The elevation guard tells a user to re-run from an Administrator terminal,
+/// which is correct and unhelpful. This does it for them: one UAC prompt, the
+/// same arguments, a new process.
+///
+/// Returns `Ok(())` when the shell accepted the request — which is not the same
+/// as the user approving it. A refusal from UAC comes back as a non-zero result
+/// here or as a process that never appears.
+pub fn relaunch_elevated(args: &[String]) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| format!("Cannot find this executable: {}", e))?;
+
+    // Quote anything with a space in it; Windows parses this string itself.
+    let params: String = args
+        .iter()
+        .map(|a| if a.contains(' ') { format!("\"{}\"", a) } else { a.clone() })
+        .collect::<Vec<_>>()
+        .join(" ");
+
+    let operation = to_wide("runas");
+    let file = to_wide(&exe.display().to_string());
+    let parameters = to_wide(&params);
+    let directory = to_wide(&exe.parent().map(|p| p.display().to_string()).unwrap_or_default());
+
+    let result = unsafe {
+        ShellExecuteW(
+            0,
+            operation.as_ptr(),
+            file.as_ptr(),
+            parameters.as_ptr(),
+            directory.as_ptr(),
+            1, // SW_SHOWNORMAL
+        )
+    };
+
+    // ShellExecuteW returns a value greater than 32 on success.
+    if result as usize > 32 {
+        Ok(())
+    } else {
+        Err(format!(
+            "Windows refused the elevation request (ShellExecuteW returned {}). \
+             Run from a terminal started with 'Run as administrator' instead.",
+            result
+        ))
     }
 }

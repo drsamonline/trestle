@@ -36,6 +36,10 @@ struct Cli {
     /// Output in structured JSON
     #[arg(long, global = true)]
     json: bool,
+
+    /// Re-launch elevated first. Sixteen of the fifty commands need it
+    #[arg(long, global = true)]
+    elevate: bool,
 }
 
 #[derive(Subcommand, Debug)]
@@ -175,7 +179,7 @@ fn doctor(json: bool) -> i32 {
     if common_ui::is_elevated() {
         add("elevated", "ok", "16 of the 50 commands need it".into(), false);
     } else {
-        add("elevated", "warn", "not elevated; 16 commands will refuse until you are".into(), false);
+        add("elevated", "warn", "not elevated; 16 commands will refuse. Add --elevate to any of them".into(), false);
     }
 
     // Windows tools the commands shell out to.
@@ -236,6 +240,27 @@ fn doctor(json: bool) -> i32 {
 
 fn main() {
     let cli = Cli::parse();
+
+    // One UAC prompt for the whole launcher, instead of each tool saying
+    // "re-run from an Administrator terminal" and leaving it there.
+    if cli.elevate && !common_ui::is_elevated() {
+        // Pass everything through except the flag itself, or the new process
+        // would ask to elevate again and loop.
+        let forwarded: Vec<String> = std::env::args()
+            .skip(1)
+            .filter(|a| a != "--elevate")
+            .collect();
+        match common_ui::relaunch_elevated(&forwarded) {
+            Ok(()) => {
+                println!("Elevation requested. Approve the Windows prompt to continue.");
+                std::process::exit(0);
+            }
+            Err(e) => {
+                eprintln!("Error: {}", e);
+                std::process::exit(1);
+            }
+        }
+    }
 
     let code = match cli.command {
         None => {
