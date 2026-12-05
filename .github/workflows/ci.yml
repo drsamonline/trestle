@@ -228,9 +228,19 @@ jobs:
           if ($h1 -ne $h2) { Write-Error "hash differs between source and copy: $h1 vs $h2"; exit 1 }
           if ($h1 -notmatch "^fnv1a64:[0-9a-f]{16}$") { Write-Error "hash is not a labelled FNV-1a digest: $h1"; exit 1 }
 
-          Write-Host "== sha256 is refused, not faked"
-          & $swift hash --path (Join-Path $src "one.txt") --algo sha256 2>$null
-          if ($LASTEXITCODE -eq 0) { Write-Error "sha256 should refuse"; exit 1 }
+          Write-Host "== sha256 agrees with .NET's own SHA-256"
+          $target = Join-Path $src "one.txt"
+          $expected = (Get-FileHash $target -Algorithm SHA256).Hash.ToLower()
+          $sha = (& $swift hash --path $target --algo sha256).Trim()
+          $got = ($sha -split '=')[-1].Trim()
+          Write-Host "  $sha"
+          if ($got -ne "sha256:$expected") {
+            Write-Error "sha256 mismatch: got $got, .NET says sha256:$expected"; exit 1
+          }
+
+          Write-Host "== an algorithm it does not implement is refused"
+          & $swift hash --path $target --algo md5 2>$null
+          if ($LASTEXITCODE -eq 0) { Write-Error "md5 should refuse"; exit 1 }
 
           Write-Host "OK: copy (nested, verified), sync diff/update, hash"
           # The last command run was the deliberate sha256 refusal, which exits 1.
