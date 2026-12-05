@@ -535,7 +535,6 @@ impl Win10Theme {
         ensure_common_controls_initialized();
 
         let dpi = system_dpi();
-        let scale = dpi as f32 / 96.0;
         let high_contrast = high_contrast_enabled();
 
         // Segoe UI and Consolas ship with every supported Windows version, so
@@ -545,7 +544,15 @@ impl Win10Theme {
         let segoe = to_wide("Segoe UI");
         let consolas = to_wide("Consolas");
 
-        let height = |pt: f32| -((pt * scale).round() as i32);
+        // Deliberately NOT scaled by DPI yet.
+        //
+        // The process is DPI-unaware, so Windows already bitmap-scales the whole
+        // window by the display factor. Scaling the font as well would multiply
+        // twice — 13 px text would render at roughly 29 px inside a 26 px button
+        // and clip. Getting this right means making the process DPI-aware and
+        // scaling the layout with `px()` in the same change; `dpi` and `px()` are
+        // here for that pass. Until then: fixed sizes, exactly as before.
+        let height = |pt: f32| -pt.round() as i32;
 
         unsafe {
             let font_regular = CreateFontW(

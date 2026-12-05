@@ -13,10 +13,13 @@ and real progress feedback on the operations that run for minutes.
 up, and gains a flat Fluent light palette, a DPI scale, a secondary text colour,
 semantic colours (ok / warn / bad) and two more brushes.
 
-- **DPI-aware fonts.** Sizes are scaled by the display's DPI, read from
-  `GetDeviceCaps(LOGPIXELSY)`. Before this, 13 px text stayed 13 px at 150% and
-  was unreadable; now it is 20 px. `theme.px(24)` scales any layout number the
-  same way, ready for the full layout pass.
+- **DPI plumbing, not yet applied.** The theme reads the display DPI from
+  `GetDeviceCaps(LOGPIXELSY)` and exposes `theme.px(24)`, but nothing is scaled
+  by it yet. That is deliberate: the process is DPI-unaware, so Windows already
+  bitmap-scales the whole window, and scaling the font on top would multiply
+  twice — 13 px text rendering at ~29 px inside a 26 px button, clipping every
+  caption. Doing this properly means making the process DPI-aware and scaling the
+  layout in the same change. Recorded in `docs/PLAN.md` rather than half-done.
 - **High-contrast fallback.** If the user has a high-contrast theme on,
   `SystemParametersInfoW(SPI_GETHIGHCONTRAST)` is checked and the palette is
   replaced with the system colours. A hand-picked palette is the wrong thing to
