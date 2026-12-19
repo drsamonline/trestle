@@ -2,6 +2,12 @@
 
 # trestle
 
+<!-- shot:start -->
+
+![Screenshot](docs/shot.png)
+
+<!-- shot:end -->
+
 <!-- visual:start -->
 <p align="center">
   <img src="assets/readme/card.svg" alt="trestle: Twelve Windows system-maintenance tools in one Rust workspace. One shared Win32 layer, two binaries per tool, no runtime, no installer, no telemetry - and every command labelled with what it actually does." width="100%">
