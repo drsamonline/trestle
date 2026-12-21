@@ -21,6 +21,13 @@
       "licence": "own",
       "author": "Dr Sohil Momin",
       "note": "an icon, QR or card this project ships"
+    },
+    {
+      "path": "docs/shot.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, card or screenshot this project ships"
     }
   ]
 }
